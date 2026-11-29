@@ -46,7 +46,10 @@ const nextConfig: NextConfig = {
   // Telos doesn't use next/image, so the image optimizer endpoint stays off.
   images: { unoptimized: true },
   async headers() {
-    return [{ source: "/:path*", headers: securityHeaders }];
+    // Skip /__/* (Firebase sign-in pages served through the rewrite above):
+    // Firebase loads /__/auth/iframe in a hidden frame, which X-Frame-Options
+    // DENY and frame-ancestors 'none' would block.
+    return [{ source: "/((?!__/).*)", headers: securityHeaders }];
   },
 };
 
