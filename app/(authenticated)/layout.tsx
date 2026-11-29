@@ -448,6 +448,14 @@ function NeedsReviewCount() {
 function PhoneTabBar({ pathname, onMore }: { pathname: string; onMore: () => void }) {
   const { needsReviewCount } = useTransactionsStore();
 
+  // The same count on the Home Screen icon. iOS shows it once notifications are
+  // allowed (turning on Budget alerts asks); elsewhere this does nothing.
+  useEffect(() => {
+    if (!("setAppBadge" in navigator)) return;
+    const update = needsReviewCount > 0 ? navigator.setAppBadge(needsReviewCount) : navigator.clearAppBadge();
+    update.catch(() => undefined);
+  }, [needsReviewCount]);
+
   return (
     <Box
       component="nav"
@@ -474,7 +482,25 @@ function PhoneTabBar({ pathname, onMore }: { pathname: string; onMore: () => voi
         return (
           <TabBarItem key={item.href} label={item.label} active={active} href={item.href}>
             {item.href === "/transactions" && needsReviewCount > 0 ? (
-              <Badge color="error" variant="dot" overlap="circular">
+              <Badge
+                badgeContent={needsReviewCount}
+                max={99}
+                aria-label={`${needsReviewCount} transactions need review`}
+                sx={{
+                  "& .MuiBadge-badge": {
+                    bgcolor: ios.red,
+                    color: "common.white",
+                    fontSize: 11,
+                    fontWeight: 600,
+                    height: 18,
+                    minWidth: 18,
+                    px: 0.5,
+                    borderRadius: 9,
+                    top: 3,
+                    right: 2,
+                  },
+                }}
+              >
                 {icon}
               </Badge>
             ) : (

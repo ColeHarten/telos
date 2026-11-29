@@ -2,6 +2,26 @@
 
 Running log for the `production-hardening` branch: one section and one commit per stage.
 
+## Review count badge
+
+On phones, the Transactions tab shows how many transactions need review (a red number, 99+ above 99) in place of a dot. The Home Screen icon shows the same number once notifications are allowed for Telos, and clears at zero. The desktop sidebar already showed the count.
+
+## Stage 11: budget alerts
+
+Optional push notifications when an expense category nears or passes its budget. Off until you turn it on in Settings. No new dependencies, no Firestore rules or index changes.
+
+### Added
+- **Settings > Budget alerts:** an on/off switch per device, the near-limit level (50, 75, 80, or 90%; default 80%), and Send a test alert. On iPhone it works in the Home Screen app (iOS 16.4+); Safari tabs get a note on how to add it.
+- **When alerts go out:** after each completed sync, the server compares this month's spending (in your time zone) with each expense category's budget, using the same math as Budgets. Each category gets at most one near-limit and one over-budget alert a month; crossing both at once sends only the over-budget one. More than three at once arrive as one summary. Tapping a notification opens Budgets.
+- **Web Push with no package** (`lib/services/webPush.ts`): VAPID tokens signed with ES256 and payloads encrypted with aes128gcm, on `node:crypto`. Ended subscriptions (404 or 410) are deleted.
+- **Routes:** `/api/push/subscribe`, `/api/push/unsubscribe`, and `/api/push/test`, rate-limited, accepting only Apple, Google, Mozilla, and Microsoft push endpoints.
+- **Service worker** (`public/sw.js`): shows notifications only; it caches nothing and is served with no-cache.
+- **Data:** `settings/app.budgetAlerts` (on, level, time zone), `pushSubscriptions`, and `budgetAlertLog/{YYYY-MM}`. The last two are server-only.
+- **Tests:** `budgetAlerts.test.ts` (levels, repeats, refunds, months, summaries, endpoints) and `webPush.test.ts` (decrypting the payload as a browser would, and verifying the VAPID signature).
+
+### Setup
+Two Vercel env vars, `NEXT_PUBLIC_VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY`, then a redeploy. See docs/operations.md.
+
 ## Stage 10: iPhone look
 
 On screens narrower than 900px (the iPhone, and a narrow browser window) Telos now looks and behaves like an iOS app. Everything 900px and wider is unchanged. The UI only: no data, sync, or Firestore rules changes, no new dependencies, and no new indexes.
