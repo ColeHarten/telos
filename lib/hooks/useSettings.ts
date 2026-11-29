@@ -3,6 +3,7 @@
 import { db } from "@/lib/firebaseClient";
 import { doc, onSnapshot, serverTimestamp, setDoc } from "firebase/firestore";
 import { useCallback, useEffect, useState } from "react";
+import { readBudgetAlertSettings } from "@/lib/budgetAlerts";
 import type { AppSettings, AuthUser } from "../types/types";
 
 const DEFAULT_SETTINGS: AppSettings = {
@@ -62,6 +63,7 @@ export function useSettings(user: AuthUser | null, authLoading: boolean) {
         const data = snapshot.data();
         setSettings({
           currency: (data.currency ?? "USD") as AppSettings["currency"],
+          budgetAlerts: readBudgetAlertSettings(data.budgetAlerts),
           createdAt: data.createdAt,
           updatedAt: data.updatedAt,
         });

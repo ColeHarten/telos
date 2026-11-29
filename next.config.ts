@@ -48,7 +48,11 @@ const nextConfig: NextConfig = {
   async headers() {
     // Framing is limited to this site (SAMEORIGIN / 'self'), not blocked
     // outright: Firebase sign-in runs a hidden frame on this domain.
-    return [{ source: "/:path*", headers: securityHeaders }];
+    return [
+      { source: "/:path*", headers: securityHeaders },
+      // The service worker must never be cached, so an update reaches the phone.
+      { source: "/sw.js", headers: [{ key: "Cache-Control", value: "no-cache, no-store, must-revalidate" }] },
+    ];
   },
 };
 

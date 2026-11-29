@@ -19,6 +19,7 @@ export const RATE_LIMITS = {
   refresh: { bucket: "refresh", limit: 4, windowSeconds: 60 },
   rebuild: { bucket: "rebuild", limit: 2, windowSeconds: 60 },
   usage: { bucket: "usage", limit: 30, windowSeconds: 60 },
+  push: { bucket: "push", limit: 10, windowSeconds: 60 },
 } satisfies Record<string, RateLimitRule>;
 
 export type RateLimitResult = { allowed: true } | { allowed: false; retryAfterSeconds: number };

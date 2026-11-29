@@ -132,8 +132,18 @@ export type BudgetLines = Record<string, BudgetLine>;
 export type Currency = "USD";
 export type DefaultBudgetMonth = "current" | "next";
 
+/** Budget push alerts (users/{uid}/settings/app.budgetAlerts). */
+export type BudgetAlertSettings = {
+  enabled: boolean;
+  /** Alert when a category reaches this percent of its budget (and again at 100%). */
+  nearPct: number;
+  /** IANA time zone of the device that turned alerts on, so "this month" matches yours. */
+  timeZone: string;
+};
+
 export type AppSettings = {
   currency: Currency;
+  budgetAlerts?: BudgetAlertSettings;
   createdAt?: unknown;
   updatedAt?: unknown;
 };
@@ -172,11 +182,11 @@ export type Transaction = {
   categorySource?: CategorySource | null;
   /** The first rule that matched this transaction. */
   ruleId?: string | null;
-  /** A less confident Plaid match, waiting in Needs Review for you to accept. */
+  /** A less confident Plaid match, waiting in Needs review for you to accept. */
   suggestedCategoryId?: string | null;
   /** Your name for it, shown instead of the merchant. */
   customName?: string | null;
-  /** Left out of budgets, cash flow, and Needs Review. */
+  /** Left out of budgets, cash flow, and Needs review. */
   hidden?: boolean;
   notes?: string | null;
   /** When the card was swiped, if the bank reports it (date is when it posted). */

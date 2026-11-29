@@ -5,6 +5,8 @@ import { buildTransactionsCsv, toExportTransaction, type ExportTransaction } fro
 import useAuth from "@/lib/hooks/useAuth";
 import { useSettings } from "@/lib/hooks/useSettings";
 import PageHeader from "@/components/PageHeader";
+import BudgetAlertsCard from "@/components/BudgetAlertsCard";
+import { readBudgetAlertSettings } from "@/lib/budgetAlerts";
 import DownloadRoundedIcon from "@mui/icons-material/DownloadRounded";
 import LogoutRoundedIcon from "@mui/icons-material/LogoutRounded";
 import PersonRoundedIcon from "@mui/icons-material/PersonRounded";
@@ -30,7 +32,7 @@ export default function SettingsPage() {
 
   const { user, authLoading } = useAuth();
   // Also creates the user's settings doc on first visit.
-  const { error: loadError } = useSettings(user, authLoading);
+  const { settings, error: loadError, updateSettings } = useSettings(user, authLoading);
 
   const [saveError, setSaveError] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
@@ -176,6 +178,12 @@ export default function SettingsPage() {
           </Button>
         </CardContent>
       </Card>
+
+      <BudgetAlertsCard
+        alerts={settings?.budgetAlerts ?? readBudgetAlertSettings(undefined)}
+        disabled={!user || !settings}
+        onSave={(budgetAlerts) => updateSettings({ budgetAlerts })}
+      />
 
       <Box>
         <Button

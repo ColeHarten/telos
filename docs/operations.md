@@ -106,3 +106,25 @@ Google's sign-in popup doesn't work from a Home Screen app, so there Telos signs
 3. In Firebase Authentication settings, check your domain is under Authorized domains.
 
 `next.config.ts` forwards `/__/auth/*` to `<project-id>.firebaseapp.com`. Sign-in in a normal browser tab still uses the popup.
+
+## Budget alerts (push notifications)
+
+Telos can send a notification when an expense category reaches a set percent of its budget (50, 75, 80, or 90%) and again when it goes over. Each category and level alerts at most once a month. The server checks after every completed sync, so an alert arrives when the app syncs (on open, or from the sync chip), not on a schedule.
+
+**One-time setup**
+
+1. Make a VAPID key pair (once; keep the private key in your password manager):
+
+   ```
+   node -e 'const c=require("crypto");const k=c.generateKeyPairSync("ec",{namedCurve:"prime256v1"});const p=k.publicKey.export({format:"jwk"});console.log("NEXT_PUBLIC_VAPID_PUBLIC_KEY="+Buffer.concat([Buffer.from([4]),Buffer.from(p.x,"base64url"),Buffer.from(p.y,"base64url")]).toString("base64url"));console.log("VAPID_PRIVATE_KEY="+k.privateKey.export({format:"jwk"}).d)'
+   ```
+
+2. In Vercel, add both lines as environment variables for Production (and Preview if you test there): `NEXT_PUBLIC_VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY`. Optional: `VAPID_SUBJECT` (a `mailto:` or `https:` contact; it defaults to your production URL).
+3. Redeploy. The public key is built into the page, so it only takes effect after a new build.
+4. On the iPhone (iOS 16.4 or later), open Telos from the Home Screen, go to Settings, and turn on **Budget alerts**. Allow notifications when asked, then tap **Send a test alert**.
+
+**Notes**
+
+- Changing the VAPID keys signs every device out of alerts; turn them off and on again on each device.
+- Subscriptions live in `users/{uid}/pushSubscriptions` and the sent log in `users/{uid}/budgetAlertLog/{YYYY-MM}`. Neither is in the Firestore rules, so only the server can reach them.
+- If notifications stop, check iPhone Settings > Notifications > Telos, then turn alerts off and on in Telos.
