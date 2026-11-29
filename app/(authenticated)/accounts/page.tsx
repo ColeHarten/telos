@@ -512,7 +512,7 @@ export default function AccountsPage() {
                   <TableCell>Account</TableCell>
                   <TableCell>Type</TableCell>
                   <TableCell align="right">Balance</TableCell>
-                  <TableCell align="right" sx={{ pr: 3, width: 64 }} aria-label="Actions" />
+                  <TableCell align="right" sx={{ pr: { xs: 1, md: 3 }, width: 64 }} aria-label="Actions" />
                 </TableRow>
               </TableHead>
               <TableBody>
@@ -541,8 +541,11 @@ export default function AccountsPage() {
                             />
                           )}
                         </Stack>
+                        <Typography variant="caption" sx={{ display: { xs: "block", md: "none" }, color: "text.secondary", fontWeight: 400 }}>
+                          {styleConfig.label}
+                        </Typography>
                       </TableCell>
-                      <TableCell>
+                      <TableCell sx={{ display: { xs: "none", md: "table-cell" } }}>
                         <Chip
                           label={styleConfig.label}
                           size="small"
@@ -559,7 +562,7 @@ export default function AccountsPage() {
                       <TableCell align="right" sx={{ fontWeight: 600, fontSize: "0.875rem", whiteSpace: "nowrap" }}>
                         {formatCurrency(balance)}
                       </TableCell>
-                      <TableCell align="right" sx={{ pr: 3 }}>
+                      <TableCell align="right" sx={{ pr: { xs: 1, md: 3 } }}>
                         <IconButton size="small" aria-label={`Actions for ${account.name}`} sx={{ color: "text.secondary" }} onClick={(e) => handleOpenRowMenu(e, account.id)}>
                           <MoreHorizRoundedIcon fontSize="small" />
                         </IconButton>

@@ -30,12 +30,17 @@ export default function PageHeader({ title, description, children, sx = [] }: Pa
         <Typography
           variant="h4"
           component="h1"
-          sx={{ fontSize: { xs: "1.5rem", md: "1.75rem" }, lineHeight: 1.2 }}
+          sx={{
+            fontSize: { xs: "2.125rem", md: "1.75rem" },
+            fontWeight: 700,
+            letterSpacing: { xs: "0.01em", md: "-0.03em" },
+            lineHeight: { xs: 1.15, md: 1.2 },
+          }}
         >
           {title}
         </Typography>
         {description && (
-          <Typography variant="body2" sx={{ color: "text.secondary", mt: 0.5 }}>
+          <Typography variant="body2" sx={{ color: { xs: "rgba(60, 60, 67, 0.6)", md: "text.secondary" }, mt: 0.5 }}>
             {description}
           </Typography>
         )}

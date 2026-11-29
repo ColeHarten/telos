@@ -80,6 +80,10 @@ import {
 } from "@mui/material";
 import Link from "next/link";
 import { Fragment, useMemo, useState } from "react";
+import { ios } from "@/app/theme";
+import CheckCircleRoundedIcon from "@mui/icons-material/CheckCircleRounded";
+import ChevronRightRoundedIcon from "@mui/icons-material/ChevronRightRounded";
+import RadioButtonUncheckedRoundedIcon from "@mui/icons-material/RadioButtonUncheckedRounded";
 
 // Transactions shown at first, and added by each Show more.
 const PAGE_STEP = 50;
@@ -218,6 +222,8 @@ export default function TransactionsPage() {
 
   // Bulk selection. Only selected transactions that match the filters count.
   const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(() => new Set());
+  // Phones hide the checkboxes until Select is tapped, as iOS lists do.
+  const [selecting, setSelecting] = useState(false);
   const [bulkBusy, setBulkBusy] = useState(false);
   // A new key resets the bulk category picker after each use.
   const [bulkPickerKey, setBulkPickerKey] = useState(0);
@@ -582,6 +588,18 @@ export default function TransactionsPage() {
           >
             {dateRangeLabel}
           </Button>
+
+          {isMobile && filteredTransactions.length > 0 && (
+            <Button
+              onClick={() => {
+                if (selecting) clearSelection();
+                setSelecting(!selecting);
+              }}
+              sx={{ flexShrink: 0, fontWeight: selecting ? 700 : 500 }}
+            >
+              {selecting ? "Done" : "Select"}
+            </Button>
+          )}
         </Stack>
       </PageHeader>
 
@@ -897,7 +915,7 @@ export default function TransactionsPage() {
           )}
         </Paper>
       ) : (
-        <Paper variant="outlined" sx={{ overflow: "hidden" }}>
+        <Paper variant="outlined" sx={{ overflow: "hidden", bgcolor: { xs: "transparent", md: "background.paper" } }}>
           {/* Bulk actions for the selected transactions */}
           {selectedTransactions.length > 0 && (
             <Box
@@ -909,8 +927,13 @@ export default function TransactionsPage() {
                 px: 2,
                 py: 1.25,
                 bgcolor: "#eff6ff",
-                borderBottom: "1px solid",
+                borderBottom: { xs: 0, md: "1px solid" },
                 borderColor: "#bfdbfe",
+                borderRadius: { xs: "12px", md: 0 },
+                mb: { xs: 1.5, md: 0 },
+                position: { xs: "sticky", md: "static" },
+                top: { xs: "calc(env(safe-area-inset-top) + 52px)", md: "auto" },
+                zIndex: 2,
               }}
             >
               <Typography variant="body2" sx={{ fontWeight: 700, color: "primary.dark" }}>
@@ -961,67 +984,89 @@ export default function TransactionsPage() {
             <Box>
               {groups.map((group, groupIndex) => (
                 <Box key={`${group.date}-${groupIndex}`}>
-                  <DayHeading>{dateHeading(group.date)}</DayHeading>
-                  {group.items.map((tx) => {
-                    const category = tx.categoryId ? categoriesById.get(tx.categoryId) : undefined;
-                    const waiting = needsReview(tx);
-                    const note = categoryNote(tx);
-                    const selected = selectedIds.has(tx.id);
+                  <Typography sx={{ px: 2, pt: groupIndex === 0 ? 0.5 : 2.5, pb: 0.75, fontSize: "0.8125rem", color: ios.secondaryLabel }}>
+                    {dateHeading(group.date)}
+                  </Typography>
+                  <Box sx={{ bgcolor: "background.paper", borderRadius: "12px", overflow: "hidden" }}>
+                    {group.items.map((tx) => {
+                      const category = tx.categoryId ? categoriesById.get(tx.categoryId) : undefined;
+                      const waiting = needsReview(tx);
+                      const note = categoryNote(tx);
+                      const selected = selectedIds.has(tx.id);
 
-                    return (
-                      <Box
-                        key={tx.id}
-                        onClick={() => setDrawerTxId(tx.id)}
-                        sx={{
-                          display: "flex",
-                          alignItems: "center",
-                          gap: 1.25,
-                          px: 1.5,
-                          py: 1.25,
-                          borderBottom: "1px solid",
-                          borderColor: "grey.100",
-                          cursor: "pointer",
-                          opacity: tx.hidden ? 0.55 : 1,
-                          bgcolor: selected ? "#f8fbff" : "background.paper",
-                        }}
-                      >
-                        <Checkbox
-                          size="small"
-                          checked={selected}
-                          onClick={(event) => event.stopPropagation()}
-                          onChange={() => toggleSelected(tx.id)}
-                          slotProps={{ input: { "aria-label": `Select ${tx.displayName}` } }}
-                          sx={{ p: 0.5 }}
-                        />
-                        <MerchantAvatar name={tx.displayName} logoUrl={tx.logoUrl} />
-                        <Box sx={{ minWidth: 0, flex: 1 }}>
-                          <Typography noWrap variant="body2" sx={{ fontWeight: 600 }}>
-                            {tx.displayName}
-                          </Typography>
-                          <Typography noWrap variant="caption" sx={{ color: "text.secondary", display: "block" }}>
-                            {tx.originAccName}
-                            {tx.pending ? " · Pending" : ""}
-                          </Typography>
-                          {category ? (
-                            <Typography noWrap variant="caption" sx={{ color: "grey.600", display: "block", fontWeight: 600 }}>
-                              {category.name}
-                            </Typography>
-                          ) : waiting ? (
-                            <Typography noWrap variant="caption" sx={{ color: "primary.main", display: "block", fontWeight: 600 }}>
-                              Needs review
-                            </Typography>
-                          ) : (
-                            note && (
-                              <Typography noWrap variant="caption" sx={{ color: "text.secondary", display: "block" }}>
-                                {note}
-                              </Typography>
-                            )
+                      return (
+                        <Box
+                          key={tx.id}
+                          role="button"
+                          tabIndex={0}
+                          onClick={() => (selecting ? toggleSelected(tx.id) : setDrawerTxId(tx.id))}
+                          onKeyDown={(event) => {
+                            if (event.key === "Enter") (selecting ? toggleSelected(tx.id) : setDrawerTxId(tx.id));
+                          }}
+                          sx={{
+                            position: "relative",
+                            display: "flex",
+                            alignItems: "center",
+                            gap: 1.5,
+                            px: 2,
+                            py: 1.25,
+                            cursor: "pointer",
+                            opacity: tx.hidden ? 0.55 : 1,
+                            bgcolor: selected ? "#eff6ff" : "background.paper",
+                            WebkitTapHighlightColor: "transparent",
+                            "&:active": { bgcolor: ios.pressed },
+                            "&:not(:last-of-type)::after": {
+                              content: '""',
+                              position: "absolute",
+                              left: selecting ? 108 : 68,
+                              right: 0,
+                              bottom: 0,
+                              height: "0.5px",
+                              bgcolor: ios.separator,
+                            },
+                          }}
+                        >
+                          {selecting && (
+                            <Checkbox
+                              checked={selected}
+                              icon={<RadioButtonUncheckedRoundedIcon />}
+                              checkedIcon={<CheckCircleRoundedIcon />}
+                              onClick={(event) => event.stopPropagation()}
+                              onChange={() => toggleSelected(tx.id)}
+                              slotProps={{ input: { "aria-label": `Select ${tx.displayName}` } }}
+                              sx={{ p: 0.5, ml: -0.5 }}
+                            />
                           )}
+                          <MerchantAvatar name={tx.displayName} logoUrl={tx.logoUrl} />
+                          <Box sx={{ minWidth: 0, flex: 1 }}>
+                            <Typography noWrap sx={{ fontWeight: 500, fontSize: "1rem", lineHeight: 1.3 }}>
+                              {tx.displayName}
+                            </Typography>
+                            {category ? (
+                              <Typography noWrap variant="body2" sx={{ color: ios.secondaryLabel }}>
+                                {category.name}
+                                {tx.pending ? " · Pending" : ""}
+                              </Typography>
+                            ) : waiting ? (
+                              <Typography noWrap variant="body2" sx={{ color: "primary.main", fontWeight: 500 }}>
+                                Needs review{tx.pending ? " · Pending" : ""}
+                              </Typography>
+                            ) : (
+                              <Typography noWrap variant="body2" sx={{ color: ios.secondaryLabel }}>
+                                {note || tx.originAccName}
+                                {tx.pending ? " · Pending" : ""}
+                              </Typography>
+                            )}
+                            <Typography noWrap variant="caption" sx={{ color: ios.secondaryLabel, display: "block" }}>
+                              {tx.originAccName}
+                            </Typography>
+                          </Box>
+                          <TransactionAmount amount={tx.amount} />
+                          {!selecting && <ChevronRightRoundedIcon sx={{ color: "rgba(60, 60, 67, 0.3)", fontSize: 20, mr: -0.75 }} />}
                         </Box>
-                        <TransactionAmount amount={tx.amount} />
-                      </Box>
-                    );
-                  })}
+                      );
+                    })}
+                  </Box>
                 </Box>
               ))}
             </Box>
@@ -1162,9 +1207,9 @@ export default function TransactionsPage() {
               justifyContent: "space-between",
               flexWrap: "wrap",
               gap: 1,
-              px: 2.5,
+              px: { xs: 2, md: 2.5 },
               py: 1.5,
-              borderTop: "1px solid",
+              borderTop: { xs: 0, md: "1px solid" },
               borderColor: "divider",
             }}
           >

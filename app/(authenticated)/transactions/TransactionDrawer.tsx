@@ -21,7 +21,9 @@ import {
   Switch,
   TextField,
   Typography,
+  useMediaQuery,
 } from "@mui/material";
+import { useTheme } from "@mui/material/styles";
 import { useState, type ReactNode } from "react";
 import { describeActions, describeConditions } from "../rules/ruleText";
 import { categoryNote } from "./categoryNote";
@@ -67,13 +69,27 @@ function Detail({ label, children }: { label: string; children: ReactNode }) {
  */
 export default function TransactionDrawer(props: TransactionDrawerProps) {
   const { transaction, onClose } = props;
+  const theme = useTheme();
+  const phone = useMediaQuery(theme.breakpoints.down("md"));
   return (
     <Drawer
-      anchor="right"
+      anchor={phone ? "bottom" : "right"}
       open={transaction !== null}
       onClose={onClose}
-      slotProps={{ paper: { sx: { width: { xs: "100%", sm: 420 }, bgcolor: "background.paper" } } }}
+      slotProps={{
+        paper: {
+          sx: phone
+            ? { height: "calc(100% - 48px)", bgcolor: "background.paper" }
+            : { width: { xs: "100%", sm: 420 }, bgcolor: "background.paper" },
+        },
+      }}
     >
+      {phone && (
+        <Box
+          aria-hidden
+          sx={{ flexShrink: 0, width: 36, height: 5, borderRadius: 3, bgcolor: "rgba(60, 60, 67, 0.3)", mx: "auto", mt: 0.75 }}
+        />
+      )}
       {/* A new key per transaction, so the name and notes fields start from its saved values. */}
       {transaction && <DrawerBody key={transaction.id} {...props} transaction={transaction} />}
     </Drawer>

@@ -32,9 +32,28 @@ export const colors = {
 } as const;
 
 /** Height of the tab bar along the bottom on phones and tablets (below md). */
-export const BOTTOM_NAV_HEIGHT = 64;
+export const BOTTOM_NAV_HEIGHT = 50;
+
+/**
+ * iOS system colors, used below md only, so the Home Screen app looks native
+ * while the desktop layout keeps the slate palette.
+ */
+export const ios = {
+  background: "#f2f2f7",
+  separator: "rgba(60, 60, 67, 0.18)",
+  fill: "rgba(118, 118, 128, 0.12)",
+  pressed: "#e5e5ea",
+  secondaryLabel: "rgba(60, 60, 67, 0.6)",
+  green: "#34c759",
+  red: "#ff3b30",
+  bar: "rgba(249, 249, 249, 0.94)",
+  barBorder: "rgba(60, 60, 67, 0.29)",
+} as const;
 
 const FONT = "var(--font-manrope), sans-serif";
+// San Francisco on iPhone; Manrope stays on desktop.
+const IOS_FONT = '-apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif';
+const SHEET_RADIUS = 12;
 const PHONE = "@media (max-width:599.95px)";
 const BELOW_MD = "@media (max-width:899.95px)";
 const POPUP_SHADOW = "0 12px 30px rgba(15, 23, 42, 0.12)";
@@ -47,6 +66,15 @@ function shadow(level: number): string {
   const alpha = Math.min(0.04 + level * 0.005, 0.14).toFixed(3);
   return `0 1px 2px rgba(15, 23, 42, 0.04), 0 ${y}px ${blur}px rgba(15, 23, 42, ${alpha})`;
 }
+
+// Phones: menus look like iOS context menus (frosted, rounded, no border).
+const PHONE_MENU = {
+  border: "none",
+  borderRadius: 13,
+  backgroundColor: "rgba(250, 250, 250, 0.94)",
+  backdropFilter: "saturate(180%) blur(20px)",
+  boxShadow: "0 10px 40px rgba(0, 0, 0, 0.18)",
+} as const;
 
 const shadows = Array.from({ length: 25 }, (_, level) => shadow(level)) as Shadows;
 
@@ -74,16 +102,29 @@ const theme = createTheme({
   components: {
     MuiCssBaseline: {
       styleOverrides: {
-        "*, *::before, *::after": { fontFamily: FONT },
+        "*, *::before, *::after": { fontFamily: FONT, [BELOW_MD]: { fontFamily: IOS_FONT } },
         // Digits all the same width, so amounts line up in columns.
-        body: { fontVariantNumeric: "tabular-nums" },
+        body: {
+          fontVariantNumeric: "tabular-nums",
+          [BELOW_MD]: { backgroundColor: ios.background, WebkitTapHighlightColor: "transparent" },
+        },
+        // iOS has no ripples: rows and buttons dim or grey out while pressed instead.
+        [BELOW_MD]: { ".MuiTouchRipple-root": { display: "none" } },
+        "@keyframes telosSheetUp": {
+          from: { transform: "translateY(100%)" },
+          to: { transform: "translateY(0)" },
+        },
       },
     },
     MuiButton: {
       defaultProps: { disableElevation: true },
       styleOverrides: {
-        root: { borderRadius: 8, fontWeight: 600 },
-        outlined: { boxShadow: "0 1px 2px rgba(15, 23, 42, 0.05)" },
+        root: {
+          borderRadius: 8,
+          fontWeight: 600,
+          [BELOW_MD]: { borderRadius: 10, minHeight: 40, fontSize: "0.9375rem", "&:active": { opacity: 0.6 } },
+        },
+        outlined: { boxShadow: "0 1px 2px rgba(15, 23, 42, 0.05)", [BELOW_MD]: { boxShadow: "none" } },
       },
     },
     MuiPaper: {
@@ -93,20 +134,43 @@ const theme = createTheme({
     },
     MuiCard: {
       defaultProps: { variant: "outlined" },
+      styleOverrides: {
+        // Inset grouped look on phones: white groups on the grey page, no borders.
+        root: { [BELOW_MD]: { "&.MuiPaper-outlined": { border: "none" }, borderRadius: SHEET_RADIUS, boxShadow: "none" } },
+      },
+    },
+    MuiDivider: {
+      styleOverrides: {
+        root: { [BELOW_MD]: { borderColor: ios.separator } },
+      },
+    },
+    MuiListItemButton: {
+      styleOverrides: {
+        root: { [BELOW_MD]: { minHeight: 44, "&:active": { backgroundColor: ios.pressed } } },
+      },
+    },
+    MuiIconButton: {
+      styleOverrides: {
+        root: { [BELOW_MD]: { "&:active": { opacity: 0.5 } } },
+      },
     },
     MuiPopover: {
       styleOverrides: {
-        paper: { border: `1px solid ${slate[200]}`, boxShadow: POPUP_SHADOW },
+        paper: { border: `1px solid ${slate[200]}`, boxShadow: POPUP_SHADOW, [BELOW_MD]: PHONE_MENU },
       },
     },
     MuiMenu: {
       styleOverrides: {
-        paper: { border: `1px solid ${slate[200]}`, boxShadow: POPUP_SHADOW },
+        paper: { border: `1px solid ${slate[200]}`, boxShadow: POPUP_SHADOW, [BELOW_MD]: PHONE_MENU },
       },
     },
     MuiMenuItem: {
       styleOverrides: {
-        root: { fontSize: "0.875rem", minHeight: 36 },
+        root: {
+          fontSize: "0.875rem",
+          minHeight: 36,
+          [BELOW_MD]: { fontSize: "1rem", minHeight: 44, "&:active": { backgroundColor: ios.pressed } },
+        },
       },
     },
     MuiAutocomplete: {
@@ -129,17 +193,46 @@ const theme = createTheme({
             borderBottomRightRadius: 0,
             paddingBottom: "env(safe-area-inset-bottom)",
           },
+          [BELOW_MD]: {
+            backgroundColor: ios.background,
+            borderTopLeftRadius: SHEET_RADIUS,
+            borderTopRightRadius: SHEET_RADIUS,
+            animation: "telosSheetUp 0.32s cubic-bezier(0.32, 0.72, 0, 1)",
+            // The grabber at the top of an iOS sheet.
+            "&::before": {
+              content: '""',
+              display: "block",
+              flexShrink: 0,
+              width: 36,
+              height: 5,
+              borderRadius: 3,
+              margin: "6px auto 0",
+              backgroundColor: "rgba(60, 60, 67, 0.3)",
+            },
+          },
         },
       },
     },
     MuiDialogTitle: {
       styleOverrides: {
-        root: { fontWeight: 700, fontSize: "1.125rem", letterSpacing: "-0.01em" },
+        root: {
+          fontWeight: 700,
+          fontSize: "1.125rem",
+          letterSpacing: "-0.01em",
+          [BELOW_MD]: { textAlign: "center", fontSize: "1.0625rem", fontWeight: 600, letterSpacing: 0, padding: "10px 16px 12px" },
+        },
       },
     },
     MuiDialogActions: {
       styleOverrides: {
-        root: { padding: "8px 24px 20px" },
+        root: {
+          padding: "8px 24px 20px",
+          // Phones: full-width buttons side by side, like an iOS action row.
+          [BELOW_MD]: {
+            padding: "8px 16px 16px",
+            "& > .MuiButton-root": { flex: 1, minHeight: 48, borderRadius: 12, fontSize: "1.0625rem" },
+          },
+        },
       },
     },
     MuiOutlinedInput: {
@@ -147,11 +240,12 @@ const theme = createTheme({
         root: {
           borderRadius: 8,
           backgroundColor: "#fff",
+          [BELOW_MD]: { borderRadius: 10 },
           "&:hover:not(.Mui-focused):not(.Mui-error):not(.Mui-disabled) .MuiOutlinedInput-notchedOutline": {
             borderColor: slate[300],
           },
         },
-        notchedOutline: { borderColor: slate[200] },
+        notchedOutline: { borderColor: slate[200], [BELOW_MD]: { borderColor: ios.separator } },
       },
     },
     // Tabs are segmented controls: a white pill track with a tinted selection.
@@ -165,6 +259,7 @@ const theme = createTheme({
           padding: 4,
           width: "fit-content",
           maxWidth: "100%",
+          [BELOW_MD]: { width: "100%", minHeight: 32, padding: 2, borderRadius: 9, border: "none", backgroundColor: ios.fill },
         },
         indicator: { display: "none" },
       },
@@ -181,12 +276,60 @@ const theme = createTheme({
           fontSize: "0.8rem",
           color: slate[500],
           "&.Mui-selected": { color: colors.primary, backgroundColor: colors.primaryTint },
+          [BELOW_MD]: {
+            flex: 1,
+            minHeight: 28,
+            padding: "0 10px",
+            borderRadius: 7,
+            fontSize: "0.8125rem",
+            color: slate[900],
+            "&.Mui-selected": {
+              color: slate[900],
+              backgroundColor: "#fff",
+              boxShadow: "0 3px 8px rgba(0, 0, 0, 0.12), 0 3px 1px rgba(0, 0, 0, 0.04)",
+            },
+          },
         },
       },
     },
     MuiChip: {
       styleOverrides: {
-        root: { borderRadius: 6, fontWeight: 600 },
+        root: { borderRadius: 6, fontWeight: 600, [BELOW_MD]: { borderRadius: 999 } },
+      },
+    },
+    // iOS switches on phones: 51 by 31, green when on.
+    MuiSwitch: {
+      styleOverrides: {
+        root: { [BELOW_MD]: { width: 51, height: 31, padding: 0, margin: 6, overflow: "visible" } },
+        switchBase: {
+          [BELOW_MD]: {
+            padding: 2,
+            "&.Mui-checked": { transform: "translateX(20px)", color: "#fff" },
+            "&.Mui-checked + .MuiSwitch-track": { backgroundColor: ios.green, opacity: 1 },
+          },
+        },
+        thumb: {
+          [BELOW_MD]: { width: 27, height: 27, boxShadow: "0 3px 8px rgba(0, 0, 0, 0.15), 0 1px 1px rgba(0, 0, 0, 0.16)" },
+        },
+        track: { [BELOW_MD]: { borderRadius: 16, backgroundColor: "#e9e9ea", opacity: 1 } },
+      },
+    },
+    // 16px text in fields on phones, so iOS doesn't zoom in when one gets focus.
+    MuiInputBase: {
+      styleOverrides: {
+        input: { [BELOW_MD]: { fontSize: 16 } },
+      },
+    },
+    MuiDrawer: {
+      styleOverrides: {
+        // MUI 9 has no paperAnchorBottom slot, so the bottom sheet's paper is styled from the root.
+        anchorBottom: {
+          "& .MuiDrawer-paper": {
+            borderTopLeftRadius: SHEET_RADIUS,
+            borderTopRightRadius: SHEET_RADIUS,
+            paddingBottom: "env(safe-area-inset-bottom)",
+          },
+        },
       },
     },
     MuiTooltip: {
@@ -207,9 +350,11 @@ const theme = createTheme({
         root: { [BELOW_MD]: { bottom: `calc(${BOTTOM_NAV_HEIGHT + 12}px + env(safe-area-inset-bottom))` } },
       },
     },
+    // Phones show tables as plain lists, so the column headings go.
+    MuiTableHead: { styleOverrides: { root: { [BELOW_MD]: { display: "none" } } } },
     MuiTableCell: {
       styleOverrides: {
-        root: { borderColor: slate[100] },
+        root: { borderColor: slate[100], [BELOW_MD]: { borderColor: ios.separator, paddingLeft: 16, paddingRight: 12 } },
         head: { color: slate[500], fontWeight: 600, fontSize: "0.75rem" },
       },
     },

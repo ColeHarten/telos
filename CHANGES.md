@@ -2,6 +2,24 @@
 
 Running log for the `production-hardening` branch: one section and one commit per stage.
 
+## Stage 10: iPhone look
+
+On screens narrower than 900px (the iPhone, and a narrow browser window) Telos now looks and behaves like an iOS app. Everything 900px and wider is unchanged. The UI only: no data, sync, or Firestore rules changes, no new dependencies, and no new indexes.
+
+### Changed (phones only)
+- **Look:** the iPhone system font (San Francisco), the iOS grey page background with white rounded groups, hairline separators, no Material ripples or card shadows, and 16px inputs so iOS doesn't zoom on focus.
+- **Navigation bar:** each page opens with a large title; scrolling past it shows the title small and centered in a frosted bar at the top, with the sync chip on the right.
+- **Tab bar:** a frosted iOS tab bar (Dashboard, Transactions, Budgets, Accounts, and More) with filled icons for the current tab and a red dot on Transactions when something needs review.
+- **More:** a bottom sheet with your account, Categories, Rules, and Settings as an inset list with chevrons, the sync chip, and Sign out.
+- **Sheets:** dialogs and the transaction detail slide up as sheets with a grabber; menus are frosted; tabs are a segmented control; switches are iOS switches; chips are pills.
+- **Transactions:** each day is its own rounded group under a small date heading, rows show the merchant, the category (or Needs review), and the account, with a chevron. Checkboxes appear only after tapping **Select** (Done clears it), and the bulk-action bar stays pinned under the top bar while selecting.
+- **Accounts and Categories:** the column headings and the Type column are hidden; the type shows under the name instead. Plaid mappings show in the category editor rather than the list.
+- **Budgets:** each line is a list row with the planned amount on the right, a progress bar, and the actual and percent underneath, in place of the 650px table.
+
+### Not included
+- Pull to refresh: iOS Safari has no reliable hook for it in a Home Screen app, so the sync chip stays the way to refresh.
+- Haptics: iOS Safari doesn't support the vibration API.
+
 ## Home Screen app (PWA)
 
 Telos can be added to the iPhone Home Screen and opens full screen with its own icon. See docs/operations.md for the one-time sign-in setup. No new dependencies and no service worker.

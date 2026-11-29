@@ -18,6 +18,7 @@ import { formatCurrency } from "@/lib/utils";
 import EmptyState from "@/components/EmptyState";
 import { CardsSkeleton } from "@/components/LoadingSkeleton";
 import PageHeader from "@/components/PageHeader";
+import { ios } from "@/app/theme";
 import StatStrip, { type Stat } from "@/components/StatStrip";
 
 import ArrowDownwardRoundedIcon from "@mui/icons-material/ArrowDownwardRounded";
@@ -49,6 +50,7 @@ import {
   TableRow,
   TextField,
   Typography,
+  useMediaQuery,
 } from "@mui/material";
 import Link from "next/link";
 import { useMemo, useState, type ReactNode } from "react";
@@ -70,6 +72,22 @@ type BudgetGroup = {
   }[];
 };
 
+/** A budget line on phones: an iOS list row with an inset hairline between rows. */
+const phoneRowSx = {
+  position: "relative",
+  px: 2,
+  py: 1.5,
+  "&:not(:last-of-type)::after": {
+    content: '""',
+    position: "absolute",
+    left: 16,
+    right: 0,
+    bottom: 0,
+    height: "0.5px",
+    bgcolor: ios.separator,
+  },
+} as const;
+
 function parseBudgetInput(value: string) {
   const parsed = Number(value || 0);
 
@@ -88,6 +106,8 @@ function getProgress(planned: number, actual: number) {
 }
 
 export default function BudgetsPage() {
+  // Phones get a stacked list; the table needs more width than an iPhone has.
+  const isPhone = useMediaQuery("(max-width:899.95px)", { noSsr: true });
   const { user, authLoading } = useAuth();
   const { categories } = useCategories(user, authLoading);
   const { accounts } = useAccounts(user, authLoading);
@@ -478,6 +498,71 @@ export default function BudgetsPage() {
                       : "Lines come from your active accounts. Add some on Accounts."
                   }
                 />
+              ) : isPhone ? (
+                <Box>
+                  {group.items.map((item) => {
+                    const planned = parseBudgetInput(item.value);
+                    const progress = getProgress(planned, item.actual);
+                    const over = group.title === "Expenses" && item.actual > planned;
+
+                    return (
+                      <Box key={item.id} sx={phoneRowSx}>
+                        <Box sx={{ display: "flex", alignItems: "center", gap: 1.5 }}>
+                          <Typography noWrap sx={{ flex: 1, minWidth: 0, fontWeight: 500, fontSize: "1rem" }}>
+                            {item.label}
+                          </Typography>
+                          <TextField
+                            variant="standard"
+                            value={item.value}
+                            onChange={(event) => handleBudgetValueChange(item, event.target.value)}
+                            onBlur={() => flushSave()}
+                            size="small"
+                            slotProps={{
+                              htmlInput: { min: 0, step: 0.01, inputMode: "decimal", "aria-label": `Planned for ${item.label}` },
+                              input: {
+                                disableUnderline: true,
+                                startAdornment: <InputAdornment position="start">$</InputAdornment>,
+                              },
+                            }}
+                            sx={{ "& input": { textAlign: "right" }, width: 116, flexShrink: 0 }}
+                          />
+                        </Box>
+                        <LinearProgress
+                          variant="determinate"
+                          value={progress.barPct}
+                          sx={{
+                            mt: 1,
+                            height: 6,
+                            borderRadius: 3,
+                            bgcolor: ios.fill,
+                            "& .MuiLinearProgress-bar": { borderRadius: 3, bgcolor: over ? "error.main" : group.color },
+                          }}
+                        />
+                        <Box sx={{ display: "flex", justifyContent: "space-between", mt: 0.5 }}>
+                          <Typography variant="caption" sx={{ color: "text.secondary" }}>
+                            {transactionsLoading ? "…" : `${formatCurrency(item.actual)} actual`}
+                          </Typography>
+                          <Typography variant="caption" sx={{ color: over ? "error.main" : "text.secondary", fontWeight: 600 }}>
+                            {progress.displayPct}%
+                          </Typography>
+                        </Box>
+                      </Box>
+                    );
+                  })}
+                  {group.title === "Expenses" && uncategorized.total > 0 && (
+                    <Box component={Link} href="/transactions" sx={[phoneRowSx, { display: "flex", alignItems: "center", gap: 1.5, color: "inherit", textDecoration: "none" }]}>
+                      <Box sx={{ flex: 1, minWidth: 0 }}>
+                        <Typography sx={{ fontWeight: 500, fontSize: "1rem" }}>Uncategorized</Typography>
+                        <Typography variant="caption" sx={{ color: "primary.main" }}>
+                          {uncategorized.count} {uncategorized.count === 1 ? "transaction" : "transactions"} in Needs review
+                        </Typography>
+                      </Box>
+                      <Typography sx={{ color: "text.secondary" }}>
+                        {transactionsLoading ? "…" : formatCurrency(uncategorized.total)}
+                      </Typography>
+                    </Box>
+                  )}
+                </Box>
               ) : (
                 <TableContainer>
                   <Table sx={{ minWidth: 650 }}>

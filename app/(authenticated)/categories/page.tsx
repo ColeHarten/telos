@@ -515,7 +515,7 @@ export default function CategoriesPage() {
 
       {/* Categories Table */}
       <TableContainer component={Paper} variant="outlined">
-        <Table sx={{ minWidth: 550 }}>
+        <Table sx={{ minWidth: { xs: 0, md: 550 } }}>
           <TableHead>
             <TableRow>
               <TableCell>Category</TableCell>
@@ -560,20 +560,25 @@ export default function CategoriesPage() {
                       <Box sx={{ minWidth: 0, display: "flex", alignItems: "center", gap: 1, pl: isDependentTransfer ? 2.25 : 0 }}>
                         <Box>
                           <Typography variant="body2" sx={{ fontWeight: 600, color: "text.primary" }}>{category.name}</Typography>
+                          {!isDependentTransfer && (
+                            <Typography variant="caption" sx={{ display: { xs: "block", md: "none" }, color: style.color, fontWeight: 600 }}>
+                              {style.label}
+                            </Typography>
+                          )}
                           {isDependentTransfer && row.parentCategory && (
                             <Typography variant="caption" sx={{ color: "text.secondary", display: "block" }}>
                               Linked to {row.parentCategory.name}
                             </Typography>
                           )}
                           {category.description && !isDependentTransfer && (
-                            <Typography variant="caption" sx={{ color: "text.secondary", display: "block", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", maxWidth: 320 }}>
+                            <Typography variant="caption" sx={{ color: "text.secondary", display: "block", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", maxWidth: { xs: 180, sm: 320 } }}>
                               {category.description}
                             </Typography>
                           )}
                           {(category.plaidCategories?.length ?? 0) > 0 && (
                             <Typography
                               variant="caption"
-                              sx={{ color: "grey.400", display: "block", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", maxWidth: 360 }}
+                              sx={{ color: "grey.400", display: { xs: "none", md: "block" }, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", maxWidth: 360 }}
                             >
                               Plaid: {category.plaidCategories?.map((code) => plaidCategoryLabel(code)).join(", ")}
                             </Typography>
@@ -581,7 +586,7 @@ export default function CategoriesPage() {
                         </Box>
                       </Box>
                     </TableCell>
-                    <TableCell>
+                    <TableCell sx={{ display: { xs: "none", md: "table-cell" } }}>
                       <Chip
                         label={isDependentTransfer ? "Dependent transfer" : style.label}
                         size="small"

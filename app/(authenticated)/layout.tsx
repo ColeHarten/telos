@@ -1,14 +1,19 @@
 "use client";
 
 import { auth } from "@/lib/firebaseClient";
+import AccountBalanceIcon from "@mui/icons-material/AccountBalance";
 import AccountBalanceOutlinedIcon from "@mui/icons-material/AccountBalanceOutlined";
 import BoltOutlinedIcon from "@mui/icons-material/BoltOutlined";
 import CategoryOutlinedIcon from "@mui/icons-material/CategoryOutlined";
+import ChevronRightRoundedIcon from "@mui/icons-material/ChevronRightRounded";
+import DashboardIcon from "@mui/icons-material/Dashboard";
 import DashboardOutlinedIcon from "@mui/icons-material/DashboardOutlined";
 import ExpandMoreRoundedIcon from "@mui/icons-material/ExpandMoreRounded";
 import LogoutRoundedIcon from "@mui/icons-material/LogoutRounded";
 import MoreHorizRoundedIcon from "@mui/icons-material/MoreHorizRounded";
+import PieChartIcon from "@mui/icons-material/PieChart";
 import PieChartOutlineOutlinedIcon from "@mui/icons-material/PieChartOutlineOutlined";
+import ReceiptLongIcon from "@mui/icons-material/ReceiptLong";
 import ReceiptLongOutlinedIcon from "@mui/icons-material/ReceiptLongOutlined";
 import SettingsOutlinedIcon from "@mui/icons-material/SettingsOutlined";
 import SyncStatusChip from "@/components/SyncStatusChip";
@@ -19,8 +24,6 @@ import type { PlaidConnection } from "@/lib/types/types";
 import {
   Avatar,
   Badge,
-  BottomNavigation,
-  BottomNavigationAction,
   Box,
   ButtonBase,
   CircularProgress,
@@ -31,25 +34,30 @@ import {
   ListSubheader,
   Menu,
   MenuItem,
-  Paper,
   Typography,
 } from "@mui/material";
 import { onAuthStateChanged, signOut, type User } from "firebase/auth";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { BOTTOM_NAV_HEIGHT } from "../theme";
+import { BOTTOM_NAV_HEIGHT, ios } from "../theme";
 
 const SIDEBAR_WIDTH = 240;
 
-type NavItem = { label: string; href: string; icon: typeof DashboardOutlinedIcon };
+type NavItem = {
+  label: string;
+  href: string;
+  icon: typeof DashboardOutlinedIcon;
+  /** The filled icon the phone tab bar shows for the current page. */
+  activeIcon?: typeof DashboardOutlinedIcon;
+};
 
 // The pages you use most, in the sidebar and the phone tab bar.
 const MAIN_NAV: NavItem[] = [
-  { label: "Dashboard", href: "/dashboard", icon: DashboardOutlinedIcon },
-  { label: "Transactions", href: "/transactions", icon: ReceiptLongOutlinedIcon },
-  { label: "Budgets", href: "/budgets", icon: PieChartOutlineOutlinedIcon },
-  { label: "Accounts", href: "/accounts", icon: AccountBalanceOutlinedIcon },
+  { label: "Dashboard", href: "/dashboard", icon: DashboardOutlinedIcon, activeIcon: DashboardIcon },
+  { label: "Transactions", href: "/transactions", icon: ReceiptLongOutlinedIcon, activeIcon: ReceiptLongIcon },
+  { label: "Budgets", href: "/budgets", icon: PieChartOutlineOutlinedIcon, activeIcon: PieChartIcon },
+  { label: "Accounts", href: "/accounts", icon: AccountBalanceOutlinedIcon, activeIcon: AccountBalanceIcon },
 ];
 
 // Set up once, then visited now and then. On phones they're under More.
@@ -63,6 +71,23 @@ function isActive(pathname: string, href: string) {
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
+/** The current page's name, for the small title in the phone nav bar. */
+function pageTitle(pathname: string): string {
+  return [...MAIN_NAV, ...SETUP_NAV].find((item) => isActive(pathname, item.href))?.label ?? "Telos";
+}
+
+/** True once the page has scrolled past its large title (phones). */
+function useScrolledPastTitle(): boolean {
+  const [scrolled, setScrolled] = useState(false);
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 40);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+  return scrolled;
+}
+
 export default function AuthenticatedLayout({
   children,
 }: {
@@ -73,8 +98,9 @@ export default function AuthenticatedLayout({
 
   const [user, setUser] = useState<User | null>(null);
   const [isCheckingAuth, setIsCheckingAuth] = useState(true);
-  // The full menu on phones and tablets, opened from More.
+  // The sheet with Categories, Rules, Settings, and Sign out on phones and tablets, opened from More.
   const [moreOpen, setMoreOpen] = useState(false);
+  const scrolled = useScrolledPastTitle();
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (nextUser) => {
@@ -130,7 +156,7 @@ export default function AuthenticatedLayout({
   // The provider wraps the menus too, for the Needs review count.
   return (
     <TransactionsProvider uid={user.uid}>
-      <Box sx={{ minHeight: "100vh", bgcolor: "background.default" }}>
+      <Box sx={{ minHeight: "100vh", bgcolor: { xs: ios.background, md: "background.default" } }}>
         {/* From md up: a fixed sidebar. */}
         <Drawer
           variant="permanent"
@@ -148,20 +174,17 @@ export default function AuthenticatedLayout({
           {sidebar}
         </Drawer>
 
-        {/* Below md: the same menu slides in from More. */}
-        <Drawer
-          variant="temporary"
+        {/* Below md: More opens a sheet from the bottom, like an iOS action sheet. */}
+        <MoreSheet
           open={moreOpen}
+          user={user}
+          pathname={pathname}
+          connections={connections}
           onClose={() => setMoreOpen(false)}
-          sx={{
-            display: { xs: "block", md: "none" },
-            "& .MuiDrawer-paper": { width: SIDEBAR_WIDTH, boxSizing: "border-box" },
-          }}
-        >
-          {sidebar}
-        </Drawer>
+          onSignOut={() => void handleSignOut()}
+        />
 
-        {/* Below md: a slim top bar with the sync chip. */}
+        {/* Below md: an iOS nav bar. The page's large title scrolls under it and its name appears here. */}
         <Box
           component="header"
           sx={{
@@ -170,17 +193,33 @@ export default function AuthenticatedLayout({
             top: 0,
             zIndex: (theme) => theme.zIndex.appBar,
             alignItems: "center",
-            gap: 1,
             px: 2,
-            height: 56,
-            bgcolor: "rgba(248, 250, 252, 0.88)",
-            backdropFilter: "blur(8px)",
-            borderBottom: "1px solid",
-            borderColor: "divider",
+            pt: "env(safe-area-inset-top)",
+            height: "calc(44px + env(safe-area-inset-top))",
+            bgcolor: scrolled ? ios.bar : ios.background,
+            backdropFilter: scrolled ? "saturate(180%) blur(20px)" : "none",
+            borderBottom: "0.5px solid",
+            borderColor: scrolled ? ios.barBorder : "transparent",
+            transition: "background-color 0.2s ease, border-color 0.2s ease",
           }}
         >
-          <Wordmark compact onNavigate={() => setMoreOpen(false)} />
-          <Box sx={{ ml: "auto" }}>
+          <Typography
+            component="span"
+            sx={{
+              position: "absolute",
+              left: 0,
+              right: 0,
+              textAlign: "center",
+              fontSize: "1.0625rem",
+              fontWeight: 600,
+              opacity: scrolled ? 1 : 0,
+              transition: "opacity 0.2s ease",
+              pointerEvents: "none",
+            }}
+          >
+            {pageTitle(pathname)}
+          </Typography>
+          <Box sx={{ ml: "auto", position: "relative" }}>
             <SyncStatusChip connections={connections} />
           </Box>
         </Box>
@@ -191,7 +230,7 @@ export default function AuthenticatedLayout({
           sx={{
             ml: { xs: 0, md: `${SIDEBAR_WIDTH}px` },
             px: { xs: 2, sm: 3, md: 4 },
-            pt: { xs: 2, md: 4 },
+            pt: { xs: 0.5, md: 4 },
             pb: { xs: `calc(${BOTTOM_NAV_HEIGHT + 24}px + env(safe-area-inset-bottom))`, md: 6 },
           }}
         >
@@ -405,58 +444,186 @@ function NeedsReviewCount() {
   );
 }
 
-/** Below md: the main pages along the bottom, plus More for the rest. */
+/** Below md: an iOS tab bar with the main pages, plus More for the rest. */
 function PhoneTabBar({ pathname, onMore }: { pathname: string; onMore: () => void }) {
   const { needsReviewCount } = useTransactionsStore();
-  const current = MAIN_NAV.find((item) => isActive(pathname, item.href))?.href ?? "more";
 
   return (
-    <Paper
-      square
-      elevation={0}
+    <Box
+      component="nav"
+      aria-label="Main"
       sx={{
-        display: { xs: "block", md: "none" },
+        display: { xs: "flex", md: "none" },
         position: "fixed",
         left: 0,
         right: 0,
         bottom: 0,
         zIndex: (theme) => theme.zIndex.appBar,
-        borderTop: "1px solid",
-        borderColor: "divider",
+        height: `calc(${BOTTOM_NAV_HEIGHT}px + env(safe-area-inset-bottom))`,
         pb: "env(safe-area-inset-bottom)",
+        bgcolor: ios.bar,
+        backdropFilter: "saturate(180%) blur(20px)",
+        borderTop: "0.5px solid",
+        borderColor: ios.barBorder,
       }}
     >
-      <BottomNavigation showLabels value={current} sx={{ height: BOTTOM_NAV_HEIGHT, bgcolor: "transparent" }}>
-        {MAIN_NAV.map((item) => (
-          <BottomNavigationAction
-            key={item.href}
-            value={item.href}
-            label={item.label}
-            component={Link}
-            href={item.href}
-            icon={
-              item.href === "/transactions" && needsReviewCount > 0 ? (
-                <Badge color="primary" variant="dot" overlap="circular">
-                  <item.icon />
-                </Badge>
-              ) : (
-                <item.icon />
-              )
-            }
-            sx={TAB_SX}
-          />
-        ))}
-        <BottomNavigationAction value="more" label="More" icon={<MoreHorizRoundedIcon />} onClick={onMore} sx={TAB_SX} />
-      </BottomNavigation>
-    </Paper>
+      {MAIN_NAV.map((item) => {
+        const active = isActive(pathname, item.href);
+        const Icon = active && item.activeIcon ? item.activeIcon : item.icon;
+        const icon = <Icon sx={{ fontSize: 26 }} />;
+        return (
+          <TabBarItem key={item.href} label={item.label} active={active} href={item.href}>
+            {item.href === "/transactions" && needsReviewCount > 0 ? (
+              <Badge color="error" variant="dot" overlap="circular">
+                {icon}
+              </Badge>
+            ) : (
+              icon
+            )}
+          </TabBarItem>
+        );
+      })}
+      <TabBarItem label="More" active={SETUP_NAV.some((item) => isActive(pathname, item.href))} onClick={onMore}>
+        <MoreHorizRoundedIcon sx={{ fontSize: 26 }} />
+      </TabBarItem>
+    </Box>
   );
 }
 
-const TAB_SX = {
-  minWidth: 0,
-  px: 0.5,
-  color: "text.secondary",
-  "& .MuiBottomNavigationAction-label": { fontSize: "0.7rem", fontWeight: 600, mt: 0.25 },
-  "& .MuiBottomNavigationAction-label.Mui-selected": { fontSize: "0.7rem" },
-  "&.Mui-selected": { color: "primary.main" },
-} as const;
+function TabBarItem({
+  label,
+  active,
+  href,
+  onClick,
+  children,
+}: {
+  label: string;
+  active: boolean;
+  href?: string;
+  onClick?: () => void;
+  children: React.ReactNode;
+}) {
+  const linkProps = href ? { component: Link, href } : { onClick };
+  return (
+    <ButtonBase
+      {...linkProps}
+      aria-current={active ? "page" : undefined}
+      sx={{
+        flex: 1,
+        flexDirection: "column",
+        justifyContent: "center",
+        gap: 0.25,
+        pt: 0.5,
+        color: active ? "primary.main" : "rgba(60, 60, 67, 0.6)",
+      }}
+    >
+      {children}
+      <Typography component="span" sx={{ fontSize: "0.625rem", fontWeight: 500, lineHeight: 1, letterSpacing: "0.01em" }}>
+        {label}
+      </Typography>
+    </ButtonBase>
+  );
+}
+
+/** Below md: Categories, Rules, Settings, bank status, and Sign out in a sheet from the bottom. */
+function MoreSheet({
+  open,
+  user,
+  pathname,
+  connections,
+  onClose,
+  onSignOut,
+}: {
+  open: boolean;
+  user: User;
+  pathname: string;
+  connections: PlaidConnection[];
+  onClose: () => void;
+  onSignOut: () => void;
+}) {
+  const name = user.displayName ?? user.email ?? "Your account";
+  return (
+    <Drawer
+      anchor="bottom"
+      open={open}
+      onClose={onClose}
+      sx={{ display: { xs: "block", md: "none" } }}
+      slotProps={{ paper: { sx: { bgcolor: ios.background, px: 2, pb: "calc(16px + env(safe-area-inset-bottom))" } } }}
+    >
+      <Box sx={{ width: 36, height: 5, borderRadius: 3, bgcolor: "rgba(60, 60, 67, 0.3)", mx: "auto", mt: 0.75, mb: 2 }} />
+
+      <InsetGroup>
+        <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, px: 2, py: 1.5 }}>
+          <Avatar src={user.photoURL ?? undefined} alt={name} sx={{ width: 44, height: 44 }} />
+          <Box sx={{ minWidth: 0, flex: 1 }}>
+            <Typography noWrap sx={{ fontWeight: 600 }}>
+              {name}
+            </Typography>
+            {user.displayName && user.email && (
+              <Typography variant="body2" noWrap sx={{ color: ios.secondaryLabel }}>
+                {user.email}
+              </Typography>
+            )}
+          </Box>
+        </Box>
+      </InsetGroup>
+
+      <InsetGroup>
+        {SETUP_NAV.map((item, index) => (
+          <ListItemButton
+            key={item.href}
+            component={Link}
+            href={item.href}
+            onClick={onClose}
+            selected={isActive(pathname, item.href)}
+            sx={{
+              gap: 1.5,
+              px: 2,
+              minHeight: 48,
+              "&.Mui-selected": { bgcolor: "transparent" },
+              // Hairline between rows, inset to the text like iOS.
+              ...(index > 0 && {
+                "&::before": {
+                  content: '""',
+                  position: "absolute",
+                  top: 0,
+                  left: 52,
+                  right: 0,
+                  borderTop: "0.5px solid",
+                  borderColor: ios.separator,
+                },
+              }),
+            }}
+          >
+            <ListItemIcon sx={{ minWidth: 0, color: "primary.main" }}>
+              <item.icon />
+            </ListItemIcon>
+            <Typography sx={{ flex: 1, fontSize: "1.0625rem" }}>{item.label}</Typography>
+            <ChevronRightRoundedIcon sx={{ color: "rgba(60, 60, 67, 0.3)" }} />
+          </ListItemButton>
+        ))}
+      </InsetGroup>
+
+      <Box sx={{ display: "flex", justifyContent: "center", mb: 2, "&:empty": { display: "none" } }}>
+        <SyncStatusChip connections={connections} />
+      </Box>
+
+      <InsetGroup>
+        <ListItemButton
+          onClick={() => {
+            onClose();
+            onSignOut();
+          }}
+          sx={{ justifyContent: "center", minHeight: 48, color: ios.red, fontSize: "1.0625rem" }}
+        >
+          Sign out
+        </ListItemButton>
+      </InsetGroup>
+    </Drawer>
+  );
+}
+
+/** A white rounded group on the grey background, like an iOS inset grouped list section. */
+function InsetGroup({ children }: { children: React.ReactNode }) {
+  return <Box sx={{ bgcolor: "background.paper", borderRadius: "12px", overflow: "hidden", mb: 2 }}>{children}</Box>;
+}
