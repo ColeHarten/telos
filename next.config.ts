@@ -15,7 +15,7 @@ const contentSecurityPolicy = [
   "font-src 'self' data:",
   "connect-src 'self' https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://*.plaid.com",
   "frame-src 'self' https://cdn.plaid.com https://*.firebaseapp.com https://accounts.google.com",
-  "frame-ancestors 'none'",
+  "frame-ancestors 'self'",
   "base-uri 'self'",
   "form-action 'self'",
   "object-src 'none'",
@@ -25,7 +25,7 @@ const securityHeaders = [
   { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" },
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-  { key: "X-Frame-Options", value: "DENY" },
+  { key: "X-Frame-Options", value: "SAMEORIGIN" },
   { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=()" },
   { key: enforceCsp ? "Content-Security-Policy" : "Content-Security-Policy-Report-Only", value: contentSecurityPolicy },
 ];
@@ -46,10 +46,9 @@ const nextConfig: NextConfig = {
   // Telos doesn't use next/image, so the image optimizer endpoint stays off.
   images: { unoptimized: true },
   async headers() {
-    // Skip /__/* (Firebase sign-in pages served through the rewrite above):
-    // Firebase loads /__/auth/iframe in a hidden frame, which X-Frame-Options
-    // DENY and frame-ancestors 'none' would block.
-    return [{ source: "/((?!__/).*)", headers: securityHeaders }];
+    // Framing is limited to this site (SAMEORIGIN / 'self'), not blocked
+    // outright: Firebase sign-in runs a hidden frame on this domain.
+    return [{ source: "/:path*", headers: securityHeaders }];
   },
 };
 
