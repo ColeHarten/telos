@@ -2,6 +2,14 @@
 
 Running log for the `production-hardening` branch: one section and one commit per stage.
 
+## Left to spend
+
+- Dashboard opens with **Left to spend**: one row per expense category with a budget, showing "$142 left" (or "$38 over"), spent of planned, and a bar with a tick at today's point in the month. Orange means ahead of pace, red means over. Most at risk first; five rows, then Show all.
+- Tapping a row opens Transactions filtered to that category and month (`/transactions?category=<id>&month=YYYY-MM`), with a removable category chip.
+- Budgets expense lines lead with what's left instead of a percentage; on desktop the column is now "Left".
+- Transactions no longer say how a category was set ("Set by a rule", "From the bank's category", "Learned from your picks").
+- New pure helpers `monthProgress` and `categorySpending` in `lib/budgetCalculations.ts`, with tests.
+
 ## Budgets: transfer categories with Include in budget
 
 - Savings and Debt are now **Savings and investing** and **Debt payoff**, built from transfer categories instead of accounts. Checking accounts and credit cards no longer get lines, so card payments aren't counted twice.

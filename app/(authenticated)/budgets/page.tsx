@@ -100,6 +100,12 @@ function parseBudgetInput(value: string) {
   return parsed;
 }
 
+/** "$142 left" or "$38 over", the main figure on an expense line. */
+function leftLabel(planned: number, actual: number) {
+  const left = planned - actual;
+  return left >= 0 ? `${formatCurrency(left)} left` : `${formatCurrency(-left)} over`;
+}
+
 function getProgress(planned: number, actual: number) {
   const ratio = planned > 0 ? actual / planned : actual > 0 ? 1 : 0;
   const displayPct = Math.round(Math.min(ratio, 9.99) * 100);
@@ -543,13 +549,19 @@ export default function BudgetsPage() {
                             "& .MuiLinearProgress-bar": { borderRadius: 3, bgcolor: over ? "error.main" : group.color },
                           }}
                         />
-                        <Box sx={{ display: "flex", justifyContent: "space-between", mt: 0.5 }}>
+                        <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", mt: 0.5 }}>
                           <Typography variant="caption" sx={{ color: "text.secondary" }}>
-                            {transactionsLoading ? "…" : `${formatCurrency(item.actual)} actual`}
+                            {transactionsLoading ? "…" : `${formatCurrency(item.actual)} of ${formatCurrency(planned)}`}
                           </Typography>
-                          <Typography variant="caption" sx={{ color: over ? "error.main" : "text.secondary", fontWeight: 600 }}>
-                            {progress.displayPct}%
-                          </Typography>
+                          {group.title === "Expenses" ? (
+                            <Typography variant="body2" sx={{ color: over ? "error.main" : "text.primary", fontWeight: 700 }}>
+                              {transactionsLoading ? "…" : leftLabel(planned, item.actual)}
+                            </Typography>
+                          ) : (
+                            <Typography variant="caption" sx={{ color: "text.secondary", fontWeight: 600 }}>
+                              {progress.displayPct}%
+                            </Typography>
+                          )}
                         </Box>
                       </Box>
                     );
@@ -576,7 +588,7 @@ export default function BudgetsPage() {
                         <TableCell>{group.title == "Income" ? "Source" : group.title == "Expenses" ? "Category" : "Category"}</TableCell>
                         <TableCell align="right">Planned</TableCell>
                         <TableCell align="right">Actual</TableCell>
-                        <TableCell align="center">Utilization</TableCell>
+                        <TableCell align="center">{group.title === "Expenses" ? "Left" : "Utilization"}</TableCell>
                       </TableRow>
                     </TableHead>
                     <TableBody>
@@ -624,9 +636,18 @@ export default function BudgetsPage() {
                                     },
                                   }}
                                 />
-                                <Typography variant="caption" sx={{ width: 38, textAlign: "right", color: "text.secondary", fontWeight: 600, flexShrink: 0 }}>
-                                  {progress.displayPct}%
-                                </Typography>
+                                {group.title === "Expenses" ? (
+                                  <Typography
+                                    variant="body2"
+                                    sx={{ width: 104, textAlign: "right", fontWeight: 700, flexShrink: 0, color: item.actual > planned ? "error.main" : "text.primary" }}
+                                  >
+                                    {transactionsLoading ? "…" : leftLabel(planned, item.actual)}
+                                  </Typography>
+                                ) : (
+                                  <Typography variant="caption" sx={{ width: 38, textAlign: "right", color: "text.secondary", fontWeight: 600, flexShrink: 0 }}>
+                                    {progress.displayPct}%
+                                  </Typography>
+                                )}
                               </Box>
                             </TableCell>
                           </TableRow>

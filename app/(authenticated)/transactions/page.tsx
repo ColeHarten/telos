@@ -79,7 +79,8 @@ import {
   useTheme,
 } from "@mui/material";
 import Link from "next/link";
-import { Fragment, useMemo, useState } from "react";
+import { Fragment, Suspense, useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { ios } from "@/app/theme";
 import CheckCircleRoundedIcon from "@mui/icons-material/CheckCircleRounded";
 import ChevronRightRoundedIcon from "@mui/icons-material/ChevronRightRounded";
@@ -171,7 +172,26 @@ function plural(count: number, one: string, many: string): string {
   return `${count} ${count === 1 ? one : many}`;
 }
 
+// Opening /transactions?category=<id>&month=YYYY-MM (from the Dashboard)
+// starts filtered to that category and month.
+function monthBounds(month: string | null): { from: string; to: string } | null {
+  if (!month || !/^\d{4}-\d{2}$/.test(month)) return null;
+  const [year, m] = month.split("-").map(Number);
+  const last = new Date(year, m, 0).getDate();
+  return { from: `${month}-01`, to: `${month}-${String(last).padStart(2, "0")}` };
+}
+
 export default function TransactionsPage() {
+  // useSearchParams needs a Suspense boundary in the App Router.
+  return (
+    <Suspense fallback={null}>
+      <TransactionsPageContent />
+    </Suspense>
+  );
+}
+
+function TransactionsPageContent() {
+  const searchParams = useSearchParams();
   const { user, authLoading } = useAuth();
   const { accounts = [] } = useAccounts(user, authLoading);
   const {
@@ -197,9 +217,11 @@ export default function TransactionsPage() {
   const [dateRangeAnchorEl, setDateRangeAnchorEl] = useState<null | HTMLElement>(null);
   const [selectedAccountId, setSelectedAccountId] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState("");
-  const [dateRangePreset, setDateRangePreset] = useState<DateRangePreset>("all");
-  const [customDateFrom, setCustomDateFrom] = useState("");
-  const [customDateTo, setCustomDateTo] = useState("");
+  const [linkedMonth] = useState(() => monthBounds(searchParams.get("month")));
+  const [categoryFilterId, setCategoryFilterId] = useState<string | null>(() => searchParams.get("category"));
+  const [dateRangePreset, setDateRangePreset] = useState<DateRangePreset>(linkedMonth ? "custom" : "all");
+  const [customDateFrom, setCustomDateFrom] = useState(linkedMonth?.from ?? "");
+  const [customDateTo, setCustomDateTo] = useState(linkedMonth?.to ?? "");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [flowFilter, setFlowFilter] = useState<FlowFilter>("all");
   const [minAmount, setMinAmount] = useState("");
@@ -288,6 +310,7 @@ export default function TransactionsPage() {
     const normalizedSearch = searchTerm.trim().toLowerCase();
 
     return scopedTransactions.filter((transaction) => {
+      if (categoryFilterId && transaction.categoryId !== categoryFilterId) return false;
       const searchable = `${transaction.displayName} ${transaction.rawName ?? ""}`.toLowerCase();
       if (normalizedSearch && !searchable.includes(normalizedSearch)) return false;
       if (statusFilter === "pending" && !transaction.pending) return false;
@@ -302,13 +325,13 @@ export default function TransactionsPage() {
 
       return true;
     });
-  }, [scopedTransactions, searchTerm, statusFilter, flowFilter, minAmount, maxAmount]);
+  }, [scopedTransactions, searchTerm, statusFilter, flowFilter, minAmount, maxAmount, categoryFilterId]);
   const reviewCount = useMemo(() => scopedTransactions.filter(needsReview).length, [scopedTransactions]);
   const selectedTransactions = useMemo(
     () => filteredTransactions.filter((transaction) => selectedIds.has(transaction.id)),
     [filteredTransactions, selectedIds]
   );
-  const hasActiveFilters = Boolean(searchTerm || hasDateRange || statusFilter !== "all" || flowFilter !== "all" || minAmount || maxAmount || selectedAccount);
+  const hasActiveFilters = Boolean(categoryFilterId || searchTerm || hasDateRange || statusFilter !== "all" || flowFilter !== "all" || minAmount || maxAmount || selectedAccount);
 
   // Summary metrics recompute from the top-tier scope only (account + date range),
   // so list-only filters like search/status/amount don't move the cards.
@@ -528,6 +551,13 @@ export default function TransactionsPage() {
         ? `At least ${formatCurrency(Number(minAmount))}`
         : `Up to ${formatCurrency(Number(maxAmount))}`;
   const activeFilters: { key: string; label: string; onClear: () => void }[] = [];
+  if (categoryFilterId) {
+    activeFilters.push({
+      key: "category",
+      label: categoriesById.get(categoryFilterId)?.name ?? "Category",
+      onClear: () => setCategoryFilterId(null),
+    });
+  }
   if (selectedAccount) {
     activeFilters.push({ key: "account", label: selectedAccount.name, onClear: () => setSelectedAccountId(null) });
   }
@@ -555,6 +585,7 @@ export default function TransactionsPage() {
   }
 
   function clearAllFilters() {
+    setCategoryFilterId(null);
     setSelectedAccountId(null);
     clearDateRange();
     setStatusFilter("all");

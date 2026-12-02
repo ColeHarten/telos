@@ -5,7 +5,9 @@ import {
   accountBalance,
   archivedCategoryActuals,
   categoryActuals,
+  categorySpending,
   getCurrentMonthKey,
+  monthProgress,
   monthCashFlow,
   monthKeysEndingAt,
   needsReview,
@@ -37,6 +39,10 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { Line, LineChart, ResponsiveContainer, XAxis } from "recharts";
 import type { Account, Transaction } from "@/lib/types/types";
+import type { CategorySpend } from "@/lib/budgetCalculations";
+
+// Rows the "This month" card shows before "Show all".
+const SPEND_ROWS = 5;
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -138,6 +144,14 @@ export default function DashboardPage() {
     () => activeCategories.filter((c) => c.kind === "expense").map((c) => c.id),
     [activeCategories]
   );
+
+  // How far through the month we are, and each category's spending against it.
+  const progress = monthProgress(monthKey);
+  const spending = useMemo(
+    () => categorySpending(activeCategories, plannedByCategoryId, actualByCategoryId, progress),
+    [activeCategories, plannedByCategoryId, actualByCategoryId, progress]
+  );
+  const [showAllSpending, setShowAllSpending] = useState(false);
 
   const heroTotals = useMemo(() => {
     const planned = expenseCategoryIds.reduce((sum, id) => sum + (plannedByCategoryId.get(id) ?? 0), 0);
@@ -247,6 +261,38 @@ export default function DashboardPage() {
       ) : (
         <>
           <SetupChecklist steps={setupSteps} />
+
+          {/* What's left in each category this month: the app's main question. */}
+          <Card>
+            <CardContent sx={CARD_CONTENT_SX}>
+              <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", columnGap: 2 }}>
+                <CardTitle>Left to spend</CardTitle>
+                {progress > 0 && progress < 1 && (
+                  <Typography variant="caption" sx={{ color: "text.secondary" }}>
+                    {Math.round(progress * 100)}% through the month
+                  </Typography>
+                )}
+              </Box>
+              {spending.length === 0 ? (
+                <EmptyState
+                  dense
+                  title="No budgets yet"
+                  description="Set monthly estimates on your expense categories, or plan this month on Budgets."
+                />
+              ) : (
+                <Box sx={{ mt: 1 }}>
+                  {(showAllSpending ? spending : spending.slice(0, SPEND_ROWS)).map((row, index) => (
+                    <SpendRow key={row.id} row={row} progress={progress} monthKey={monthKey} first={index === 0} />
+                  ))}
+                  {spending.length > SPEND_ROWS && (
+                    <Button size="small" onClick={() => setShowAllSpending((value) => !value)} sx={{ mt: 1, px: 0 }}>
+                      {showAllSpending ? "Show less" : `Show all ${spending.length}`}
+                    </Button>
+                  )}
+                </Box>
+              )}
+            </CardContent>
+          </Card>
 
           {/* Net worth */}
           <Card>
@@ -535,6 +581,67 @@ function TransactionLine({ tx, first, showDate }: { tx: Transaction; first: bool
         )}
       </Box>
       <TransactionAmount amount={tx.amount} />
+    </Box>
+  );
+}
+
+/**
+ * One category in "Left to spend": what's left (or over) in large type, spent
+ * of planned under it, and a bar with a tick at today's point in the month.
+ * Orange when spending is ahead of that pace, red when over. Tapping opens
+ * the category's transactions for the month.
+ */
+function SpendRow({ row, progress, monthKey, first }: { row: CategorySpend; progress: number; monthKey: string; first: boolean }) {
+  const color = row.status === "over" ? colors.error : row.status === "ahead" ? colors.warning : colors.primary;
+  const pct = Math.min(100, Math.round(row.used * 100));
+  const showPace = progress > 0 && progress < 1 && row.planned > 0;
+  return (
+    <Box
+      component={Link}
+      href={`/transactions?category=${encodeURIComponent(row.id)}&month=${monthKey}`}
+      sx={{
+        display: "block",
+        py: 1.5,
+        color: "inherit",
+        textDecoration: "none",
+        borderTop: first ? "none" : "1px solid",
+        borderColor: { xs: "rgba(60, 60, 67, 0.18)", md: "grey.100" },
+        "&:active": { opacity: 0.6 },
+      }}
+    >
+      <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 2 }}>
+        <Typography noWrap sx={{ fontWeight: 500, minWidth: 0 }}>
+          {row.name}
+        </Typography>
+        <Typography sx={{ fontWeight: 700, flexShrink: 0, color: row.status === "over" ? "error.main" : "text.primary" }}>
+          {row.left >= 0 ? `${formatCurrency(row.left)} left` : `${formatCurrency(-row.left)} over`}
+        </Typography>
+      </Box>
+      <Box sx={{ position: "relative", mt: 0.75 }}>
+        <LinearProgress
+          variant="determinate"
+          value={pct}
+          sx={{ height: 6, "& .MuiLinearProgress-bar": { bgcolor: color } }}
+        />
+        {showPace && (
+          <Box
+            aria-hidden
+            sx={{
+              position: "absolute",
+              top: -3,
+              bottom: -3,
+              left: `${progress * 100}%`,
+              width: 2,
+              borderRadius: 1,
+              bgcolor: slate[400],
+            }}
+          />
+        )}
+      </Box>
+      <Typography variant="caption" sx={{ color: "text.secondary", display: "block", mt: 0.5 }}>
+        {formatCurrency(row.actual)} of {formatCurrency(row.planned)} spent
+        {row.status === "ahead" ? " · ahead of pace" : ""}
+      </Typography>
     </Box>
   );
 }

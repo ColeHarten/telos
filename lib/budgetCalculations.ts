@@ -221,6 +221,65 @@ export function transferCategoryActuals(
   return floored;
 }
 
+/**
+ * How far through a "YYYY-MM" month `today` is, from 0 to 1: 1 for past
+ * months, 0 for future ones, and the share of days elapsed (today counted)
+ * for the current month.
+ */
+export function monthProgress(monthKey: string, today: Date = new Date()): number {
+  const current = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}`;
+  if (monthKey < current) return 1;
+  if (monthKey > current) return 0;
+  const days = new Date(today.getFullYear(), today.getMonth() + 1, 0).getDate();
+  return today.getDate() / days;
+}
+
+export type SpendStatus = "over" | "ahead" | "ok";
+
+export type CategorySpend = {
+  id: string;
+  name: string;
+  planned: number;
+  actual: number;
+  /** Planned minus actual; negative when over. */
+  left: number;
+  /** Actual as a share of planned (1 when nothing is planned but money was spent). */
+  used: number;
+  status: SpendStatus;
+};
+
+// Spending more than this far ahead of the month's pace counts as "ahead".
+const PACE_SLACK = 0.1;
+
+/**
+ * Each expense category's spending against its plan for one month, most at
+ * risk first: over budget (largest overage first), then ahead of the month's
+ * pace, then on track (most used first). Categories with nothing planned and
+ * nothing spent are left out.
+ */
+export function categorySpending(
+  categories: readonly Pick<Category, "id" | "name" | "kind" | "isArchived">[],
+  plannedById: ReadonlyMap<string, number>,
+  actualById: ReadonlyMap<string, number>,
+  progress: number
+): CategorySpend[] {
+  const rows: CategorySpend[] = [];
+  for (const category of categories) {
+    if (category.kind !== "expense" || category.isArchived) continue;
+    const planned = plannedById.get(category.id) ?? 0;
+    const actual = actualById.get(category.id) ?? 0;
+    if (planned <= 0 && actual <= 0) continue;
+    const used = planned > 0 ? actual / planned : 1;
+    const status: SpendStatus =
+      actual > planned ? "over" : planned > 0 && used > progress + PACE_SLACK ? "ahead" : "ok";
+    rows.push({ id: category.id, name: category.name, planned, actual, left: planned - actual, used, status });
+  }
+  const rank: Record<SpendStatus, number> = { over: 0, ahead: 1, ok: 2 };
+  return rows.sort((a, b) =>
+    rank[a.status] - rank[b.status] || (a.status === "over" ? a.left - b.left : b.used - a.used)
+  );
+}
+
 export type CashFlow = { inflow: number; outflow: number; net: number };
 
 /**

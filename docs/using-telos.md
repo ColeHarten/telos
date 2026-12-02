@@ -29,6 +29,7 @@ A transfer category always points at a destination account.
 A one-screen summary of a month (the current one unless you pick another):
 
 - **Get set up:** a checklist (categories, rules, your first bank, reviewing new transactions, and a budget) that stays until every step is done once. **Hide checklist** removes it in this browser.
+- **Left to spend**: each expense category with a budget, what's left this month, and whether spending is ahead of the month's pace. Tap one to see its transactions.
 - **Net worth** split into cash, investments, and debt.
 - **Spending vs. budget:** the month's expense actuals, including money on archived categories, against its planned expenses.
 - **Income actual vs. expected,** where expected is the month's planned income.

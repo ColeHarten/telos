@@ -13,6 +13,8 @@ import {
   transferActualsByAccount,
   transferCategoryActuals,
   budgetsByDefault,
+  categorySpending,
+  monthProgress,
   isBudgetedTransfer,
   uncategorizedSpending,
 } from "@/lib/budgetCalculations";
@@ -290,5 +292,33 @@ describe("budgeted transfers", () => {
     const actuals = transferCategoryActuals(transactions, categories, "2026-03");
     expect(actuals.get("roth")).toBe(500);
     expect(actuals.get("house")).toBeUndefined();
+  });
+});
+
+describe("left to spend", () => {
+  it("measures how far through the month today is", () => {
+    const today = new Date(2026, 3, 15); // April 15, 30 days
+    expect(monthProgress("2026-04", today)).toBeCloseTo(0.5);
+    expect(monthProgress("2026-03", today)).toBe(1);
+    expect(monthProgress("2026-05", today)).toBe(0);
+  });
+
+  it("ranks over budget, then ahead of pace, then on track", () => {
+    const cats = [
+      { id: "food", name: "Food", kind: "expense" as const, isArchived: false },
+      { id: "fun", name: "Fun", kind: "expense" as const, isArchived: false },
+      { id: "gas", name: "Gas", kind: "expense" as const, isArchived: false },
+      { id: "idle", name: "Idle", kind: "expense" as const, isArchived: false },
+      { id: "pay", name: "Pay", kind: "income" as const, isArchived: false },
+    ];
+    const planned = new Map([["food", 500], ["fun", 100], ["gas", 200], ["pay", 5000]]);
+    const actual = new Map([["food", 200], ["fun", 130], ["gas", 150], ["pay", 2500]]);
+    const rows = categorySpending(cats, planned, actual, 0.5);
+    expect(rows.map((row) => [row.id, row.status])).toEqual([
+      ["fun", "over"],
+      ["gas", "ahead"],
+      ["food", "ok"],
+    ]);
+    expect(rows[0].left).toBe(-30);
   });
 });
