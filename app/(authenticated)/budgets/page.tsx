@@ -15,7 +15,7 @@ import {
   uncategorizedSpending,
 } from "@/lib/budgetCalculations";
 import { copyLines, estimateLines, type BudgetSlot } from "@/lib/budgetTools";
-import { formatCurrency } from "@/lib/utils";
+import { formatCurrency, parseMoney } from "@/lib/utils";
 import type { Category } from "@/lib/types/types";
 import EmptyState from "@/components/EmptyState";
 import { CardsSkeleton } from "@/components/LoadingSkeleton";
@@ -28,6 +28,7 @@ import ArrowUpwardRoundedIcon from "@mui/icons-material/ArrowUpwardRounded";
 import CheckCircleRoundedIcon from "@mui/icons-material/CheckCircleRounded";
 import CreditCardRoundedIcon from "@mui/icons-material/CreditCardRounded";
 import ErrorRoundedIcon from "@mui/icons-material/ErrorRounded";
+import MoreHorizRoundedIcon from "@mui/icons-material/MoreHorizRounded";
 import SavingsRoundedIcon from "@mui/icons-material/SavingsRounded";
 import WarningAmberRoundedIcon from "@mui/icons-material/WarningAmberRounded";
 import {
@@ -40,8 +41,11 @@ import {
   DialogActions,
   DialogContent,
   DialogTitle,
+  IconButton,
   InputAdornment,
   LinearProgress,
+  Menu,
+  MenuItem,
   Snackbar,
   Stack,
   Table,
@@ -91,13 +95,7 @@ const phoneRowSx = {
 } as const;
 
 function parseBudgetInput(value: string) {
-  const parsed = Number(value || 0);
-
-  if (Number.isNaN(parsed)) {
-    return 0;
-  }
-
-  return parsed;
+  return parseMoney(value);
 }
 
 /** "$142 left" or "$38 over", the main figure on an expense line. */
@@ -134,6 +132,8 @@ export default function BudgetsPage() {
   const [shortcutBusy, setShortcutBusy] = useState(false);
   const [shortcutError, setShortcutError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
+  const [dismissedError, setDismissedError] = useState<string | null>(null);
   // Loads far enough back to cover the month on screen.
   const { transactions = [], transactionsLoading } = useTransactions(user, authLoading, accounts, monthKey);
   const isLoading = authLoading;
@@ -371,29 +371,47 @@ export default function BudgetsPage() {
                 Today
               </Button>
             )}
-            <Button
-              onClick={() => setShortcut("copy")}
-              variant="text"
-              size="small"
+            <IconButton
+              aria-label="Budget options"
+              onClick={(event) => setMenuAnchor(event.currentTarget)}
+              sx={{ color: "primary.main", ml: "auto" }}
             >
-              Copy last month
-            </Button>
-            <Button
-              onClick={() => setShortcut("estimates")}
-              variant="text"
-              size="small"
+              <MoreHorizRoundedIcon />
+            </IconButton>
+            <Menu
+              anchorEl={menuAnchor}
+              open={menuAnchor !== null}
+              onClose={() => setMenuAnchor(null)}
+              anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
+              transformOrigin={{ vertical: "top", horizontal: "right" }}
             >
-              Fill from estimates
-            </Button>
+              <MenuItem
+                onClick={() => {
+                  setMenuAnchor(null);
+                  setShortcut("copy");
+                }}
+              >
+                Copy {formatMonthLabel(previousMonthKey)} budget
+              </MenuItem>
+              <MenuItem
+                onClick={() => {
+                  setMenuAnchor(null);
+                  setShortcut("estimates");
+                }}
+              >
+                Reset to estimates
+              </MenuItem>
+            </Menu>
           </Box>
         </PageHeader>
 
         {error && (
           <Snackbar
-            open={Boolean(error)}
+            open={error !== dismissedError}
             autoHideDuration={5000}
+            onClose={() => setDismissedError(error)}
           >
-            <Alert severity="error" variant="filled">
+            <Alert severity="error" variant="filled" onClose={() => setDismissedError(error)}>
               {error}
             </Alert>
           </Snackbar>
@@ -612,7 +630,7 @@ export default function BudgetsPage() {
                                 onBlur={() => flushSave()}
                                 size="small"
                                 slotProps={{
-                                  htmlInput: { min: 0, step: 0.01 },
+                                  htmlInput: { min: 0, step: 0.01, inputMode: "decimal", "aria-label": `Planned for ${item.label}` },
                                   input: {
                                     startAdornment: <InputAdornment position="start">$</InputAdornment>,
                                   },
@@ -684,7 +702,7 @@ export default function BudgetsPage() {
 
       <Dialog open={shortcut !== null} onClose={shortcutBusy ? undefined : () => setShortcut(null)} maxWidth="xs" fullWidth>
         <DialogTitle>
-          {shortcut === "copy" ? "Copy last month" : "Fill from estimates"}
+          {shortcut === "copy" ? `Copy ${formatMonthLabel(previousMonthKey)} budget` : "Reset to estimates"}
         </DialogTitle>
         <DialogContent>
           <Typography variant="body2" sx={{ color: "grey.700" }}>
@@ -703,7 +721,7 @@ export default function BudgetsPage() {
             Cancel
           </Button>
           <Button onClick={applyShortcut} disabled={shortcutBusy} variant="contained">
-            {shortcut === "copy" ? "Copy" : "Fill"}
+            {shortcut === "copy" ? "Copy" : "Reset"}
           </Button>
         </DialogActions>
       </Dialog>

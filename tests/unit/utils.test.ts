@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatCurrency, formatSignedCurrency, formatTransactionAmount } from "@/lib/utils";
+import { formatCurrency, formatSignedCurrency, formatTransactionAmount, parseMoney } from "@/lib/utils";
 
 describe("formatCurrency", () => {
   it("always shows cents", () => {
@@ -10,6 +10,20 @@ describe("formatCurrency", () => {
 
   it("never shows negative zero", () => {
     expect(formatCurrency(-0)).toBe("$0.00");
+  });
+});
+
+describe("parseMoney", () => {
+  it("reads dollar signs, commas, and spaces", () => {
+    expect(parseMoney("$1,200.50")).toBe(1200.5);
+    expect(parseMoney(" 45 ")).toBe(45);
+    expect(parseMoney("12.345")).toBe(12.35);
+  });
+
+  it("reads blank, unreadable, and negative input as 0", () => {
+    expect(parseMoney("")).toBe(0);
+    expect(parseMoney("abc")).toBe(0);
+    expect(parseMoney("-50")).toBe(0);
   });
 });
 

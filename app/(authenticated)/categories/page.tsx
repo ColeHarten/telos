@@ -582,7 +582,7 @@ export default function CategoriesPage() {
                               variant="caption"
                               sx={{ color: "grey.400", display: { xs: "none", md: "block" }, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", maxWidth: 360 }}
                             >
-                              Plaid: {category.plaidCategories?.map((code) => plaidCategoryLabel(code)).join(", ")}
+                              Bank categories: {category.plaidCategories?.map((code) => plaidCategoryLabel(code)).join(", ")}
                             </Typography>
                           )}
                         </Box>

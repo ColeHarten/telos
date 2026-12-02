@@ -2,6 +2,16 @@
 
 Running log for the `production-hardening` branch: one section and one commit per stage.
 
+## Cleanup and input checks
+
+- **Budgets:** Copy last month and Fill from estimates move into one **...** menu next to the month ("Copy (month) budget" and "Reset to estimates"). Typed amounts accept "$" and commas, so "1,200" no longer saves as 0; negative amounts count as 0. The save-error message can be dismissed.
+- **Rules:** Delete asks first. On phones, Move up and Move down are in the row's menu, leaving room for the rule. Long merchant names wrap instead of running off the screen.
+- **Accounts and categories:** a name of only spaces is refused, and names are capped at 60 characters.
+- **Transactions:** a custom date range or amount range entered the wrong way round still filters between the two values.
+- **Settings:** a loading error can be dismissed.
+- **Wording:** the last two "Plaid" labels are gone ("Bank categories" on Categories, "bank connections" when linking a bank again), and account types use sentence case ("Credit card", "Other asset", "Other liability").
+- New `parseMoney` in `lib/utils.ts`, with tests.
+
 ## Left to spend
 
 - On iPhone the card looks like a widget: the month's total left in large type, then a progress ring, name, and amount left per category.

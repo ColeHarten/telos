@@ -20,6 +20,10 @@ import {
   Alert,
   Box,
   Button,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
   IconButton,
   Menu,
   MenuItem,
@@ -47,6 +51,7 @@ export default function RulesPage() {
   const categoriesById = useMemo(() => new Map<string, Category>(categories.map((c) => [c.id, c])), [categories]);
 
   // Each opening gets a new key, so the dialogs start fresh.
+  const [confirmDelete, setConfirmDelete] = useState<Rule | null>(null);
   const [dialog, setDialog] = useState<{ key: number; open: boolean; rule: Rule | null }>({ key: 0, open: false, rule: null });
   const [applying, setApplying] = useState<{ key: number; open: boolean; rule: Rule | null }>({ key: 0, open: false, rule: null });
   const [menu, setMenu] = useState<{ anchor: HTMLElement; rule: Rule } | null>(null);
@@ -136,15 +141,22 @@ export default function RulesPage() {
                   opacity: rule.enabled ? 1 : 0.55,
                 }}
               >
-                <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                <Typography variant="body2" sx={{ fontWeight: 600, overflowWrap: "anywhere" }}>
                   {describeConditions(rule, accountsById)}
                 </Typography>
                 <EastRoundedIcon sx={{ fontSize: 16, color: "grey.300" }} />
-                <Typography variant="body2" sx={{ fontWeight: 600, color: "primary.main" }}>
+                <Typography variant="body2" sx={{ fontWeight: 600, color: "primary.main", overflowWrap: "anywhere" }}>
                   {describeActions(rule, categoriesById)}
                 </Typography>
               </Box>
-              <IconButton size="small" aria-label="Move up" disabled={index === 0} onClick={() => moveRule(rule.id, -1)}>
+              {/* Phones move rules from the actions menu, which leaves room for the rule itself. */}
+              <IconButton
+                size="small"
+                aria-label="Move up"
+                disabled={index === 0}
+                onClick={() => moveRule(rule.id, -1)}
+                sx={{ display: { xs: "none", sm: "inline-flex" } }}
+              >
                 <ArrowUpwardRoundedIcon fontSize="small" />
               </IconButton>
               <IconButton
@@ -152,6 +164,7 @@ export default function RulesPage() {
                 aria-label="Move down"
                 disabled={index === rules.length - 1}
                 onClick={() => moveRule(rule.id, 1)}
+                sx={{ display: { xs: "none", sm: "inline-flex" } }}
               >
                 <ArrowDownwardRoundedIcon fontSize="small" />
               </IconButton>
@@ -181,8 +194,28 @@ export default function RulesPage() {
           Apply to past transactions…
         </MenuItem>
         <MenuItem
+          disabled={!menu || rules[0]?.id === menu.rule.id}
           onClick={() => {
-            if (menu) void deleteRule(menu.rule.id);
+            if (menu) moveRule(menu.rule.id, -1);
+            setMenu(null);
+          }}
+          sx={{ display: { xs: "flex", sm: "none" } }}
+        >
+          Move up
+        </MenuItem>
+        <MenuItem
+          disabled={!menu || rules[rules.length - 1]?.id === menu.rule.id}
+          onClick={() => {
+            if (menu) moveRule(menu.rule.id, 1);
+            setMenu(null);
+          }}
+          sx={{ display: { xs: "flex", sm: "none" } }}
+        >
+          Move down
+        </MenuItem>
+        <MenuItem
+          onClick={() => {
+            if (menu) setConfirmDelete(menu.rule);
             setMenu(null);
           }}
           sx={{ color: "error.main" }}
@@ -190,6 +223,33 @@ export default function RulesPage() {
           Delete
         </MenuItem>
       </Menu>
+
+      <Dialog open={confirmDelete !== null} onClose={() => setConfirmDelete(null)} maxWidth="xs" fullWidth>
+        <DialogTitle>Delete this rule?</DialogTitle>
+        <DialogContent>
+          <Typography variant="body2" sx={{ color: "grey.700", overflowWrap: "anywhere" }}>
+            {confirmDelete
+              ? `${describeConditions(confirmDelete, accountsById)} → ${describeActions(confirmDelete, categoriesById)}`
+              : ""}
+          </Typography>
+          <Typography variant="body2" sx={{ color: "grey.700", mt: 1.5 }}>
+            Transactions it already changed keep their categories and names.
+          </Typography>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setConfirmDelete(null)}>Cancel</Button>
+          <Button
+            color="error"
+            variant="contained"
+            onClick={() => {
+              if (confirmDelete) void deleteRule(confirmDelete.id);
+              setConfirmDelete(null);
+            }}
+          >
+            Delete
+          </Button>
+        </DialogActions>
+      </Dialog>
 
       <RuleDialog
         key={dialog.key}

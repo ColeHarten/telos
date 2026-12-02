@@ -218,6 +218,11 @@ export default function AccountsPage() {
       return;
     }
 
+    if (!formData.name.trim()) {
+      setError("Account name is required.");
+      return;
+    }
+
     const normalizedName = formData.name.trim().toLowerCase();
 
     const isDuplicate = accounts.some(

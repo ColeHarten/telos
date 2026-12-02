@@ -77,7 +77,7 @@ Open http://localhost:3000 and sign in with Google.
 
 ## 6. Link a test bank
 
-1. Go to **Accounts**, choose Add Account > Connect a Bank, and press **Continue to Plaid**.
+1. Go to **Accounts**, choose Add account > Connect a bank, and press **Continue to Plaid**.
 2. In Plaid Link, pick any institution.
 3. Sign in with one of Plaid's test users:
 

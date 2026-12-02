@@ -76,7 +76,12 @@ export default function SettingsPage() {
     router.push("/login");
   }
 
-  const displayedError = saveError ?? loadError;
+  const [loadErrorDismissed, setLoadErrorDismissed] = useState(false);
+  const displayedError = saveError ?? (loadErrorDismissed ? null : loadError);
+  function dismissError() {
+    setSaveError(null);
+    setLoadErrorDismissed(true);
+  }
 
   return (
     <Stack spacing={3}>
@@ -86,9 +91,9 @@ export default function SettingsPage() {
         <Snackbar
           open
           autoHideDuration={5000}
-          onClose={() => setSaveError(null)}
+          onClose={dismissError}
         >
-          <Alert severity="error" variant="filled" onClose={() => setSaveError(null)}>
+          <Alert severity="error" variant="filled" onClose={dismissError}>
             {displayedError}
           </Alert>
         </Snackbar>

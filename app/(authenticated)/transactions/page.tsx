@@ -273,7 +273,11 @@ function TransactionsPageContent() {
 
   // Resolve the active preset (or custom fields) into a concrete range once per render.
   const { from: effectiveDateFrom, to: effectiveDateTo } = useMemo(() => {
-    if (dateRangePreset === "custom") return { from: customDateFrom, to: customDateTo };
+    if (dateRangePreset === "custom") {
+      // Dates entered the wrong way round still mean the range between them.
+      const reversed = customDateFrom && customDateTo && customDateFrom > customDateTo;
+      return reversed ? { from: customDateTo, to: customDateFrom } : { from: customDateFrom, to: customDateTo };
+    }
     if (dateRangePreset === "all") return { from: "", to: "" };
     return computePresetRange(dateRangePreset);
   }, [dateRangePreset, customDateFrom, customDateTo]);
@@ -305,8 +309,12 @@ function TransactionsPageContent() {
   // List-only filters: search, status, amount. These narrow down the table
   // for finding specific transactions but should not move the summary cards.
   const filteredTransactions = useMemo(() => {
-    const min = minAmount === "" ? null : Number(minAmount);
-    const max = maxAmount === "" ? null : Number(maxAmount);
+    const typedMin = minAmount === "" ? null : Number(minAmount);
+    const typedMax = maxAmount === "" ? null : Number(maxAmount);
+    // Amounts entered the wrong way round still mean the range between them.
+    const reversed = typedMin !== null && typedMax !== null && typedMin > typedMax;
+    const min = reversed ? typedMax : typedMin;
+    const max = reversed ? typedMin : typedMax;
     const normalizedSearch = searchTerm.trim().toLowerCase();
 
     return scopedTransactions.filter((transaction) => {

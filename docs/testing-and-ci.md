@@ -77,7 +77,7 @@ Before a release, run through this on sandbox with `user_transactions_dynamic`:
 4. Press Manage accounts on the card, stop sharing one account, then share it again. It shows "Not shared", then syncs again.
 5. Click the sync chip, then press Refresh on the card, then Rebuild from Plaid in its menu. Categories survive the rebuild.
 6. Add the starter categories, then categorize a transaction and create the offered rule with Also apply to past transactions. Check the matches change and your own picks don't. Accept a suggestion, and check a paired transfer shows as a transfer on both accounts.
-7. Set a budget line, reload, and check it stuck. Use Copy last month and Fill from estimates, and check the Uncategorized line matches the Needs review tab's money out for the month.
+7. Set a budget line, reload, and check it stuck. Use both shortcuts in the ... menu (copy last month's budget, reset to estimates), and check the Uncategorized line matches the Needs review tab's money out for the month.
 8. On Transactions, select a few, set a category, hide them, and create a rule from them. Open a transaction's details, rename it, add a note, and reload. Check the menu's Needs review count and the sync chip, use a filter chip and Show more, and narrow the window to check the cards, the tab bar, and More.
 9. Export transactions from Settings and open the file.
 10. Archive an account, check it leaves net worth, then restore it.

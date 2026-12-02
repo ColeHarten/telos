@@ -5,6 +5,15 @@ const currency = new Intl.NumberFormat("en-US", {
   maximumFractionDigits: 2,
 });
 
+/**
+ * A typed dollar amount as a number, so "$1,200.50" and "1200.5" both read as
+ * 1200.5. Blank, unreadable, or negative input reads as 0. Rounded to cents.
+ */
+export function parseMoney(value: string): number {
+  const n = Number(value.replace(/[$,\s]/g, ""));
+  return Number.isFinite(n) && n > 0 ? Math.round(n * 100) / 100 : 0;
+}
+
 /** Dollars and cents, such as "$1,234.50" or "-$12.00". Telos's one currency format. */
 export function formatCurrency(value: number) {
   // Adding 0 turns -0 into 0, so zero never shows as "-$0.00".

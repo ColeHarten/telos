@@ -1,5 +1,6 @@
 "use client";
 
+import { parseMoney } from "@/lib/utils";
 import { getCurrentMonthKey } from "@/lib/budgetCalculations";
 import { db } from "@/lib/firebaseClient";
 import {
@@ -18,8 +19,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { AuthUser, BudgetLine, BudgetLines } from "../types/types";
 
 function parseAmount(value: string) {
-  const n = Number(value || 0);
-  return Number.isNaN(n) ? 0 : n;
+  return parseMoney(value);
 }
 
 function toValues(lines: BudgetLines): Record<string, string> {

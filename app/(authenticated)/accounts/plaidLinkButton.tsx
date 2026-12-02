@@ -17,7 +17,7 @@ export function LinkConfirmDialog({ link }: { link: PlaidAccountLink }) {
           {link.confirmation?.message}
         </Typography>
         <Typography variant="body2" sx={{ color: "grey.700", mt: 1.5 }}>
-          Continuing uses one of your Plaid connections.
+          Continuing uses one of your bank connections.
         </Typography>
       </DialogContent>
       <DialogActions>

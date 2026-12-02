@@ -25,7 +25,7 @@ export const accountTypeStyles: Record<
     icon: AccountBalanceRoundedIcon,
   },
   credit_card: {
-    label: "Credit Card",
+    label: "Credit card",
     color: "#dc2626",
     background: "#fef2f2",
     icon: CreditCardRoundedIcon,
@@ -61,13 +61,13 @@ export const accountTypeStyles: Record<
     icon: CurrencyBitcoinRoundedIcon,
   },
   other_asset: {
-    label: "Other Asset",
+    label: "Other asset",
     color: "#475569",
     background: "#f8fafc",
     icon: AddBusinessRoundedIcon,
   },
   other_liability: {
-    label: "Other Liability",
+    label: "Other liability",
     color: "#be123c",
     background: "#fff1f2",
     icon: AccountBalanceWalletRoundedIcon,

@@ -29,7 +29,7 @@ export type TransactionsStore = {
   ensureMonths: (months: number) => void;
   /** Each paired transfer leg's partner id, found in the loaded window. */
   transferPairs: ReadonlyMap<string, string>;
-  /** Transactions waiting in Needs Review, for the nav. */
+  /** Transactions waiting in Needs review, for the nav. */
   needsReviewCount: number;
 };
 

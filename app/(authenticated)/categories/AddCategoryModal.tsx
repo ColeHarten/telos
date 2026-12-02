@@ -532,6 +532,7 @@ export default function AddCategoryModal({
               onChange={(e) => setName(e.target.value)}
               disabled={isSaving}
               required
+              slotProps={{ htmlInput: { maxLength: 60 } }}
               sx={{ "& .MuiOutlinedInput-root": { height: 40, borderRadius: 2 } }}
             />
 
