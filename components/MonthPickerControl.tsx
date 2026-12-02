@@ -125,6 +125,10 @@ export function MonthPickerControl({
         sx={{
           display: "flex",
           alignItems: "center",
+          // On phones the control spans the full width: let the label fill
+          // the middle so the arrows sit at the edges and the month centers.
+          flex: { xs: 1, md: "none" },
+          justifyContent: "center",
           px: "12px",
           height: "100%",
           cursor: "pointer",
