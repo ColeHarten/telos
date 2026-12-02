@@ -332,11 +332,6 @@ export default function DashboardPage() {
               {/* Desktop: a card title. Phones: a widget header with the month's total left. */}
               <Box sx={{ display: { xs: "none", md: "flex" }, justifyContent: "space-between", alignItems: "baseline", columnGap: 2 }}>
                 <CardTitle>Left to spend</CardTitle>
-                {progress > 0 && progress < 1 && (
-                  <Typography variant="caption" sx={{ color: "text.secondary" }}>
-                    {Math.round(progress * 100)}% through the month
-                  </Typography>
-                )}
               </Box>
               <Box sx={{ display: { xs: "block", md: "none" } }}>
                 <Typography sx={{ fontSize: "0.8125rem", fontWeight: 600, color: ios.secondaryLabel }}>
@@ -356,7 +351,6 @@ export default function DashboardPage() {
                 </Typography>
                 <Typography sx={{ fontSize: "0.8125rem", color: ios.secondaryLabel, mt: 0.25 }}>
                   {formatCurrency(spendTotals.actual)} of {formatCurrency(spendTotals.planned)} spent
-                  {progress > 0 && progress < 1 ? ` · ${Math.round(progress * 100)}% through ${formatShortMonthLabel(monthKey)}` : ""}
                 </Typography>
               </Box>
               {spending.length === 0 ? (
