@@ -262,38 +262,6 @@ export default function DashboardPage() {
         <>
           <SetupChecklist steps={setupSteps} />
 
-          {/* What's left in each category this month: the app's main question. */}
-          <Card>
-            <CardContent sx={CARD_CONTENT_SX}>
-              <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", columnGap: 2 }}>
-                <CardTitle>Left to spend</CardTitle>
-                {progress > 0 && progress < 1 && (
-                  <Typography variant="caption" sx={{ color: "text.secondary" }}>
-                    {Math.round(progress * 100)}% through the month
-                  </Typography>
-                )}
-              </Box>
-              {spending.length === 0 ? (
-                <EmptyState
-                  dense
-                  title="No budgets yet"
-                  description="Set monthly estimates on your expense categories, or plan this month on Budgets."
-                />
-              ) : (
-                <Box sx={{ mt: 1 }}>
-                  {(showAllSpending ? spending : spending.slice(0, SPEND_ROWS)).map((row, index) => (
-                    <SpendRow key={row.id} row={row} progress={progress} monthKey={monthKey} first={index === 0} />
-                  ))}
-                  {spending.length > SPEND_ROWS && (
-                    <Button size="small" onClick={() => setShowAllSpending((value) => !value)} sx={{ mt: 1, px: 0 }}>
-                      {showAllSpending ? "Show less" : `Show all ${spending.length}`}
-                    </Button>
-                  )}
-                </Box>
-              )}
-            </CardContent>
-          </Card>
-
           {/* Net worth */}
           <Card>
             <CardContent sx={CARD_CONTENT_SX}>
@@ -351,6 +319,39 @@ export default function DashboardPage() {
               <FooterLink href="/budgets" label="View full budget" />
             </CardContent>
           </Card>
+
+          {/* What's left in each category this month: the app's main question. */}
+          <Card>
+            <CardContent sx={CARD_CONTENT_SX}>
+              <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", columnGap: 2 }}>
+                <CardTitle>Left to spend</CardTitle>
+                {progress > 0 && progress < 1 && (
+                  <Typography variant="caption" sx={{ color: "text.secondary" }}>
+                    {Math.round(progress * 100)}% through the month
+                  </Typography>
+                )}
+              </Box>
+              {spending.length === 0 ? (
+                <EmptyState
+                  dense
+                  title="No budgets yet"
+                  description="Set monthly estimates on your expense categories, or plan this month on Budgets."
+                />
+              ) : (
+                <Box sx={{ mt: 1 }}>
+                  {(showAllSpending ? spending : spending.slice(0, SPEND_ROWS)).map((row, index) => (
+                    <SpendRow key={row.id} row={row} progress={progress} monthKey={monthKey} first={index === 0} />
+                  ))}
+                  {spending.length > SPEND_ROWS && (
+                    <Button size="small" onClick={() => setShowAllSpending((value) => !value)} sx={{ mt: 1, px: 0 }}>
+                      {showAllSpending ? "Show less" : `Show all ${spending.length}`}
+                    </Button>
+                  )}
+                </Box>
+              )}
+            </CardContent>
+          </Card>
+
 
           {/* Cash flow and Needs review */}
           <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", md: "1fr 1fr" }, gap: 2, alignItems: "stretch" }}>
