@@ -80,7 +80,6 @@ export default function RulesPage() {
     <Stack spacing={3}>
       <PageHeader
         title="Rules"
-        description="Rules categorize, rename, or hide new transactions as they sync. They run top to bottom, and the first rule that matches applies. Categories you choose yourself are never changed unless you say so."
       >
         <Button variant="contained" startIcon={<AddRoundedIcon />} onClick={() => openEditor(null)} sx={{ whiteSpace: "nowrap", flexShrink: 0 }}>
           New rule
