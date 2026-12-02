@@ -28,13 +28,13 @@ import { CardsSkeleton } from "@/components/LoadingSkeleton";
 import MerchantAvatar from "@/components/MerchantAvatar";
 import PageHeader from "@/components/PageHeader";
 import TransactionAmount from "@/components/TransactionAmount";
-import { colors, slate } from "@/app/theme";
+import { colors, ios, slate } from "@/app/theme";
 import SetupChecklist, { type SetupStep } from "./SetupChecklist";
 
 import AccountBalanceOutlinedIcon from "@mui/icons-material/AccountBalanceOutlined";
 import CheckCircleOutlineRoundedIcon from "@mui/icons-material/CheckCircleOutlineRounded";
 import ReceiptLongOutlinedIcon from "@mui/icons-material/ReceiptLongOutlined";
-import { Box, Button, Card, CardContent, Divider, LinearProgress, Stack, Typography } from "@mui/material";
+import { Box, Button, Card, CardContent, CircularProgress, Divider, LinearProgress, Stack, Typography } from "@mui/material";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { Line, LineChart, ResponsiveContainer, XAxis } from "recharts";
@@ -152,6 +152,12 @@ export default function DashboardPage() {
     [activeCategories, plannedByCategoryId, actualByCategoryId, progress]
   );
   const [showAllSpending, setShowAllSpending] = useState(false);
+  // Totals across the categories in "Left to spend" (budgeted ones only).
+  const spendTotals = useMemo(() => {
+    const planned = spending.reduce((sum, row) => sum + row.planned, 0);
+    const actual = spending.reduce((sum, row) => sum + row.actual, 0);
+    return { planned, actual, left: planned - actual };
+  }, [spending]);
 
   const heroTotals = useMemo(() => {
     const planned = expenseCategoryIds.reduce((sum, id) => sum + (plannedByCategoryId.get(id) ?? 0), 0);
@@ -321,15 +327,37 @@ export default function DashboardPage() {
           </Card>
 
           {/* What's left in each category this month: the app's main question. */}
-          <Card>
+          <Card sx={{ borderRadius: { xs: "22px", md: undefined } }}>
             <CardContent sx={CARD_CONTENT_SX}>
-              <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", columnGap: 2 }}>
+              {/* Desktop: a card title. Phones: a widget header with the month's total left. */}
+              <Box sx={{ display: { xs: "none", md: "flex" }, justifyContent: "space-between", alignItems: "baseline", columnGap: 2 }}>
                 <CardTitle>Left to spend</CardTitle>
                 {progress > 0 && progress < 1 && (
                   <Typography variant="caption" sx={{ color: "text.secondary" }}>
                     {Math.round(progress * 100)}% through the month
                   </Typography>
                 )}
+              </Box>
+              <Box sx={{ display: { xs: "block", md: "none" } }}>
+                <Typography sx={{ fontSize: "0.8125rem", fontWeight: 600, color: ios.secondaryLabel }}>
+                  Left to spend
+                </Typography>
+                <Typography
+                  sx={{
+                    fontSize: "2rem",
+                    fontWeight: 700,
+                    letterSpacing: "-0.02em",
+                    lineHeight: 1.15,
+                    mt: 0.25,
+                    color: spendTotals.left < 0 ? "error.main" : "text.primary",
+                  }}
+                >
+                  {spendTotals.left < 0 ? `${formatCurrency(-spendTotals.left)} over` : formatCurrency(spendTotals.left)}
+                </Typography>
+                <Typography sx={{ fontSize: "0.8125rem", color: ios.secondaryLabel, mt: 0.25 }}>
+                  {formatCurrency(spendTotals.actual)} of {formatCurrency(spendTotals.planned)} spent
+                  {progress > 0 && progress < 1 ? ` · ${Math.round(progress * 100)}% through ${formatShortMonthLabel(monthKey)}` : ""}
+                </Typography>
               </Box>
               {spending.length === 0 ? (
                 <EmptyState
@@ -338,7 +366,7 @@ export default function DashboardPage() {
                   description="Set monthly estimates on your expense categories, or plan this month on Budgets."
                 />
               ) : (
-                <Box sx={{ mt: 1 }}>
+                <Box sx={{ mt: { xs: 1.5, md: 1 } }}>
                   {(showAllSpending ? spending : spending.slice(0, SPEND_ROWS)).map((row, index) => (
                     <SpendRow key={row.id} row={row} progress={progress} monthKey={monthKey} first={index === 0} />
                   ))}
@@ -597,11 +625,85 @@ function SpendRow({ row, progress, monthKey, first }: { row: CategorySpend; prog
   const pct = Math.min(100, Math.round(row.used * 100));
   const showPace = progress > 0 && progress < 1 && row.planned > 0;
   return (
+    <>
+      <PhoneSpendRow row={row} color={color} pct={pct} monthKey={monthKey} first={first} />
+      <DesktopSpendRow row={row} color={color} pct={pct} showPace={showPace} progress={progress} monthKey={monthKey} first={first} />
+    </>
+  );
+}
+
+/** Phones: an iOS widget row with a progress ring, the name, and what's left. */
+function PhoneSpendRow({ row, color, pct, monthKey, first }: { row: CategorySpend; color: string; pct: number; monthKey: string; first: boolean }) {
+  return (
     <Box
       component={Link}
       href={`/transactions?category=${encodeURIComponent(row.id)}&month=${monthKey}`}
       sx={{
-        display: "block",
+        display: { xs: "flex", md: "none" },
+        alignItems: "center",
+        gap: 1.5,
+        py: 1.25,
+        color: "inherit",
+        textDecoration: "none",
+        borderTop: first ? "none" : `0.5px solid ${ios.separator}`,
+        "&:active": { opacity: 0.6 },
+      }}
+    >
+      <Box sx={{ position: "relative", width: 34, height: 34, flexShrink: 0 }}>
+        <CircularProgress variant="determinate" value={100} size={34} thickness={5} sx={{ color: ios.fill, position: "absolute", inset: 0 }} />
+        <CircularProgress
+          variant="determinate"
+          value={pct}
+          size={34}
+          thickness={5}
+          sx={{ color, position: "absolute", inset: 0, "& .MuiCircularProgress-circle": { strokeLinecap: "round" } }}
+        />
+      </Box>
+      <Box sx={{ flex: 1, minWidth: 0 }}>
+        <Typography noWrap sx={{ fontSize: "0.9375rem", fontWeight: 600 }}>
+          {row.name}
+        </Typography>
+        <Typography noWrap sx={{ fontSize: "0.75rem", color: row.status === "ahead" ? "warning.main" : ios.secondaryLabel }}>
+          {row.status === "ahead" ? "Ahead of pace · " : ""}
+          {formatCurrency(row.actual)} of {formatCurrency(row.planned)}
+        </Typography>
+      </Box>
+      <Box sx={{ textAlign: "right", flexShrink: 0 }}>
+        <Typography sx={{ fontSize: "1.0625rem", fontWeight: 700, color: row.status === "over" ? "error.main" : "text.primary", lineHeight: 1.2 }}>
+          {formatCurrency(Math.abs(row.left))}
+        </Typography>
+        <Typography sx={{ fontSize: "0.6875rem", fontWeight: 600, color: row.status === "over" ? "error.main" : ios.secondaryLabel }}>
+          {row.left >= 0 ? "left" : "over"}
+        </Typography>
+      </Box>
+    </Box>
+  );
+}
+
+/** Desktop: a bar with a tick at today's point in the month. */
+function DesktopSpendRow({
+  row,
+  color,
+  pct,
+  showPace,
+  progress,
+  monthKey,
+  first,
+}: {
+  row: CategorySpend;
+  color: string;
+  pct: number;
+  showPace: boolean;
+  progress: number;
+  monthKey: string;
+  first: boolean;
+}) {
+  return (
+    <Box
+      component={Link}
+      href={`/transactions?category=${encodeURIComponent(row.id)}&month=${monthKey}`}
+      sx={{
+        display: { xs: "none", md: "block" },
         py: 1.5,
         color: "inherit",
         textDecoration: "none",

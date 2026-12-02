@@ -4,6 +4,7 @@ Running log for the `production-hardening` branch: one section and one commit pe
 
 ## Left to spend
 
+- On iPhone the card looks like a widget: the month's total left in large type, then a progress ring, name, and amount left per category.
 - Dashboard shows **Left to spend** under the budget card: one row per expense category with a budget, showing "$142 left" (or "$38 over"), spent of planned, and a bar with a tick at today's point in the month. Orange means ahead of pace, red means over. Most at risk first; five rows, then Show all.
 - Tapping a row opens Transactions filtered to that category and month (`/transactions?category=<id>&month=YYYY-MM`), with a removable category chip.
 - Budgets expense lines lead with what's left instead of a percentage; on desktop the column is now "Left".
