@@ -83,7 +83,7 @@ Each category can list Plaid categories in `plaidCategories`, primary (`FOOD_AND
 - Neither leg is categorized as income or expense, or hidden. A leg categorized as a transfer pairs only with its destination account, unless it points at its own account (the receiving leg), which pairs with any account.
 - Each transaction pairs once, closest dates first.
 
-Pairs are worked out in the browser each time transactions load and aren't stored. A paired transaction (`transferPairId`) counts as a transfer and leaves Needs review. So do uncategorized card and loan payments. See [Calculations](calculations.md#savings-and-debt-actuals) for how transfers count toward savings and debt.
+Pairs are worked out in the browser each time transactions load and aren't stored. A paired transaction (`transferPairId`) counts as a transfer and leaves Needs review. So do uncategorized card and loan payments. See [Calculations](calculations.md#savings-and-debt-payoff) for how transfers count toward savings and debt.
 
 ## Paycheck transfers
 

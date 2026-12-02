@@ -2,6 +2,14 @@
 
 Running log for the `production-hardening` branch: one section and one commit per stage.
 
+## Budgets: transfer categories with Include in budget
+
+- Savings and Debt are now **Savings and investing** and **Debt payoff**, built from transfer categories instead of accounts. Checking accounts and credit cards no longer get lines, so card payments aren't counted twice.
+- New **Include in budget** switch on transfer categories (`includeInBudget`). Default: on for savings, investment, retirement, and loan destinations; off for checking and credit cards.
+- Actuals come from `transferCategoryActuals` (counted once, withdrawals net out, uncategorized transfers count when one category owns the account). Unset lines show the category's monthly estimate, so paycheck 401(k) lines fill in on their own.
+- Accounts now read `plaidSubtype` to tell savings from checking.
+- Amounts entered on the old account lines aren't carried over; re-enter them on the new lines. No Firestore rules or index changes.
+
 ## iPhone polish (phone only)
 
 - Month picker: centered month, borderless white group, blue chevrons, 44pt height.

@@ -31,6 +31,8 @@ export type Account = {
   plaidAccountId?: string | null;
   plaidItemId?: string | null;
   plaidMask?: string | null;
+  /** Plaid's account subtype ("checking", "savings", "401k"), written by sync. */
+  plaidSubtype?: string | null;
   // Denormalized from the plaidItem so exchange-token can dedupe new links
   // against existing accounts without an extra join. Manual accounts write
   // this as null (see useAccounts.addManualAccount).
@@ -84,6 +86,12 @@ export type Category = {
   description?: string;
   plaidCategories?: string[];
   transferAccountId?: string | null;
+  /**
+   * Transfer categories only: whether the category gets a Budgets line.
+   * null or missing uses the default from its destination account (see
+   * budgetsByDefault in lib/budgetCalculations).
+   */
+  includeInBudget?: boolean | null;
 
   // Set only on transfer categories auto-created from a paycheck deduction
   // link. Lets the reconciliation logic find "the transfer category I made

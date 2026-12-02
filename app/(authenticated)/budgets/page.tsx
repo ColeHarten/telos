@@ -10,11 +10,13 @@ import {
   archivedCategoryActuals,
   categoryActuals,
   shiftMonthKey,
-  transferActualsByAccount,
+  isBudgetedTransfer,
+  transferCategoryActuals,
   uncategorizedSpending,
 } from "@/lib/budgetCalculations";
 import { copyLines, estimateLines, type BudgetSlot } from "@/lib/budgetTools";
 import { formatCurrency } from "@/lib/utils";
+import type { Category } from "@/lib/types/types";
 import EmptyState from "@/components/EmptyState";
 import { CardsSkeleton } from "@/components/LoadingSkeleton";
 import PageHeader from "@/components/PageHeader";
@@ -141,11 +143,6 @@ export default function BudgetsPage() {
     [categories]
   );
 
-  const activeAccounts = useMemo(
-    () => accounts.filter((account) => !account.isArchived),
-    [accounts]
-  );
-
   const incomeCategories = useMemo(
     () => activeCategories.filter((category) => category.kind === "income"),
     [activeCategories]
@@ -156,14 +153,29 @@ export default function BudgetsPage() {
     [activeCategories]
   );
 
-  const assetAccounts = useMemo(
-    () => activeAccounts.filter((account) => account.normalBalance === "asset"),
-    [activeAccounts]
+  const accountsById = useMemo(() => new Map(accounts.map((account) => [account.id, account])), [accounts]);
+
+  // Transfer categories with Include in budget on (or on by default), split
+  // by where the money goes: an asset account is saving, a liability is payoff.
+  const budgetedTransfers = useMemo(
+    () => activeCategories.filter((category) => isBudgetedTransfer(category, accountsById)),
+    [activeCategories, accountsById]
   );
 
-  const liabilityAccounts = useMemo(
-    () => activeAccounts.filter((account) => account.normalBalance === "liability"),
-    [activeAccounts]
+  const savingsCategories = useMemo(
+    () =>
+      budgetedTransfers.filter(
+        (category) => accountsById.get(category.transferAccountId ?? "")?.normalBalance !== "liability"
+      ),
+    [budgetedTransfers, accountsById]
+  );
+
+  const debtCategories = useMemo(
+    () =>
+      budgetedTransfers.filter(
+        (category) => accountsById.get(category.transferAccountId ?? "")?.normalBalance === "liability"
+      ),
+    [budgetedTransfers, accountsById]
   );
 
   const categoriesById = useMemo(
@@ -177,10 +189,10 @@ export default function BudgetsPage() {
     [transactions, categoriesById, monthKey]
   );
 
-  // Net money moved into each account, counted once (see transferActualsByAccount).
-  const actualByAccountId = useMemo(
-    () => transferActualsByAccount(transactions, accounts, monthKey),
-    [transactions, accounts, monthKey]
+  // Net money moved by each budgeted transfer category, counted once (see transferCategoryActuals).
+  const actualByTransferId = useMemo(
+    () => transferCategoryActuals(transactions, budgetedTransfers, monthKey),
+    [transactions, budgetedTransfers, monthKey]
   );
 
   // Money on archived categories, which the budget lines below don't show.
@@ -189,8 +201,16 @@ export default function BudgetsPage() {
     [transactions, categoriesById, actualByCategoryId, monthKey]
   );
 
-  const budgetGroups: BudgetGroup[] = useMemo(
-    () => [
+  const budgetGroups: BudgetGroup[] = useMemo(() => {
+    const transferItem = (category: Category) => ({
+      id: `category_${category.id}`,
+      categoryOrAccountId: category.id,
+      lineType: "transfer" as const,
+      label: category.name,
+      value: budgetValues[`category_${category.id}`] ?? Number(category.estimatedMonthly ?? 0).toFixed(2),
+      actual: actualByTransferId.get(category.id) ?? 0,
+    });
+    return [
       {
         title: "Income",
         color: "#059669",
@@ -230,44 +250,29 @@ export default function BudgetsPage() {
         }),
       },
       {
-        title: "Savings",
+        title: "Savings and investing",
         color: "#7c3aed",
         background: "#f5f3ff",
         icon: <SavingsRoundedIcon sx={{ fontSize: 20 }} />,
-        items: assetAccounts.map((account) => ({
-          id: `account_${account.id}`,
-          categoryOrAccountId: account.id,
-          lineType: "transfer" as const,
-          label: account.name,
-          value: budgetValues[`account_${account.id}`] ?? "0.00",
-          actual: actualByAccountId.get(account.id) ?? 0,
-        })),
+        items: savingsCategories.map(transferItem),
       },
       {
-        title: "Debt",
+        title: "Debt payoff",
         color: "#ea580c",
         background: "#fff7ed",
         icon: <CreditCardRoundedIcon sx={{ fontSize: 20 }} />,
-        items: liabilityAccounts.map((account) => ({
-          id: `account_${account.id}`,
-          categoryOrAccountId: account.id,
-          lineType: "transfer" as const,
-          label: account.name,
-          value: budgetValues[`account_${account.id}`] ?? "0.00",
-          actual: actualByAccountId.get(account.id) ?? 0,
-        })),
+        items: debtCategories.map(transferItem),
       },
-    ],
-    [
+    ];
+  }, [
       incomeCategories,
       expenseCategories,
-      assetAccounts,
-      liabilityAccounts,
+      savingsCategories,
+      debtCategories,
       budgetValues,
       actualByCategoryId,
-      actualByAccountId,
-    ]
-  );
+      actualByTransferId,
+  ]);
 
   // Money out this month still in Needs review, shown as its own line under Expenses.
   const uncategorized = useMemo(() => uncategorizedSpending(transactions, monthKey), [transactions, monthKey]);
@@ -280,7 +285,7 @@ export default function BudgetsPage() {
           id: item.id,
           lineType: item.lineType,
           categoryId: item.categoryOrAccountId,
-          fallback: item.lineType === "transfer" ? 0 : Number(categoriesById.get(item.categoryOrAccountId)?.estimatedMonthly ?? 0),
+          fallback: Number(categoriesById.get(item.categoryOrAccountId)?.estimatedMonthly ?? 0),
         }))
       ),
     [budgetGroups, categoriesById]
@@ -319,15 +324,15 @@ export default function BudgetsPage() {
 
     const income = groupTotal("Income");
     const expenses = groupTotal("Expenses");
-    const savings = groupTotal("Savings");
-    const debt = groupTotal("Debt");
+    const savings = groupTotal("Savings and investing");
+    const debt = groupTotal("Debt payoff");
     const remaining = income - expenses - savings - debt;
 
     const stats: Stat[] = [
       { label: "Income", value: formatCurrency(income) },
       { label: "Expenses", value: formatCurrency(expenses) },
       { label: "Savings", value: formatCurrency(savings) },
-      { label: "Debt", value: formatCurrency(debt) },
+      { label: "Debt payoff", value: formatCurrency(debt) },
       {
         label: "Left to plan",
         value: formatCurrency(remaining),
@@ -495,7 +500,7 @@ export default function BudgetsPage() {
                   description={
                     group.title === "Income" || group.title === "Expenses"
                       ? "Lines come from your active categories. Add some on Categories."
-                      : "Lines come from your active accounts. Add some on Accounts."
+                      : "Lines come from transfer categories with Include in budget on. Add or edit one on Categories."
                   }
                 />
               ) : isPhone ? (
@@ -568,7 +573,7 @@ export default function BudgetsPage() {
                   <Table sx={{ minWidth: 650 }}>
                     <TableHead>
                       <TableRow sx={{ "& th": { borderBottom: "1px solid", borderColor: "divider", py: 1.5, fontWeight: 700, color: "text.secondary" } }}>
-                        <TableCell>{group.title == "Income" ? "Source" : group.title == "Expenses" ? "Category" : "Account"}</TableCell>
+                        <TableCell>{group.title == "Income" ? "Source" : group.title == "Expenses" ? "Category" : "Category"}</TableCell>
                         <TableCell align="right">Planned</TableCell>
                         <TableCell align="right">Actual</TableCell>
                         <TableCell align="center">Utilization</TableCell>
@@ -664,7 +669,7 @@ export default function BudgetsPage() {
           <Typography variant="body2" sx={{ color: "grey.700" }}>
             {shortcut === "copy"
               ? `Every line for ${formatMonthLabel(monthKey)} takes the amount it had in ${formatMonthLabel(previousMonthKey)}, replacing what's there now.`
-              : `Every income and expense line for ${formatMonthLabel(monthKey)} takes its category's monthly estimate. Savings and debt lines stay as they are.`}
+              : `Every income and expense line for ${formatMonthLabel(monthKey)} takes its category's monthly estimate. Savings and debt payoff lines stay as they are.`}
           </Typography>
           {shortcutError && (
             <Alert severity="error" sx={{ mt: 2 }}>

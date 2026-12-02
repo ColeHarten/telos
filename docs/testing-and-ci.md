@@ -26,7 +26,7 @@ They cover the pure logic, with no database or network.
 | `exportCsv.test.ts` | CSV quoting, the formula guard, and the export's order and signs |
 | `categorization.test.ts` | Merchant keys, rule matching (merchant, description, account, amount, direction), the engine's order (rules, merchant memory, Plaid mappings, suggestions), skipped categories, Apply to past and your picks, accepting suggestions, parsing stored rules and memory, starter categories, bulk edits (set category, hide, and a rule from a selection), and paycheck math |
 | `transfers.test.ts` | Transfer labels, and pairing: opposite amounts, the 5-day window, a transfer label on one leg, skipped categories and hidden transactions, destinations, and closest dates first |
-| `budgetCalculations.test.ts` | Month helpers, refunds netting, the zero floor, archived actuals, transfer detection (paired legs, card and loan payments), savings and debt actuals counted once, hidden transactions, Needs review, uncategorized spending, cash flow, and net worth |
+| `budgetCalculations.test.ts` | Month helpers, refunds netting, the zero floor, archived actuals, transfer detection (paired legs, card and loan payments), savings and debt actuals counted once, budgeted transfer defaults and actuals, hidden transactions, Needs review, uncategorized spending, cash flow, and net worth |
 | `budgetTools.test.ts` | Copy last month (estimates for lines never set, lines for removed categories ignored) and Fill from estimates |
 | `utils.test.ts` | The currency format, amounts with their direction, and signed totals |
 | `dateGroups.test.ts` | Day headings (today, yesterday, this year, other years, and across a daylight saving change) and grouping by day |

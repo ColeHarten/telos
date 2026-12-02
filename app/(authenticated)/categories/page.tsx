@@ -205,6 +205,7 @@ export default function CategoriesPage() {
     estimatedMonthly: number;
     description: string;
     transferAccountId: string | null;
+    includeInBudget: boolean | null;
     plaidCategories: string[];
     paycheckDetails: PaycheckDetails | null;
     deductionBreakdown: { deductionId: string; linkedAccountId: string; monthlyAmount: number }[];
@@ -236,6 +237,7 @@ export default function CategoriesPage() {
       estimatedMonthly: formData.estimatedMonthly,
       description: formData.description,
       transferAccountId: formData.kind === "transfer" ? formData.transferAccountId : null,
+      includeInBudget: formData.kind === "transfer" ? formData.includeInBudget : null,
       plaidCategories: formData.plaidCategories,
       paycheckDetails: formData.kind === "income" ? formData.paycheckDetails : null,
     };

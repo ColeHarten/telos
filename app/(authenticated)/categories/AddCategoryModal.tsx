@@ -9,6 +9,7 @@ import type {
   PayFrequency,
   PaycheckDetails,
 } from "@/lib/types/types";
+import { budgetsByDefault } from "@/lib/budgetCalculations";
 import { calculateWithholdings, payFrequencyOptions } from "@/lib/paycheck/paycheck";
 import { PLAID_CATEGORIES, plaidCategoryLabel } from "@/lib/plaidCategories";
 import { formatCurrency } from "@/lib/utils";
@@ -95,6 +96,7 @@ interface AddCategoryModalProps {
     estimatedMonthly: number;
     description: string;
     transferAccountId: string | null;
+    includeInBudget: boolean | null;
     plaidCategories: string[];
     paycheckDetails: PaycheckDetails | null;
     deductionBreakdown: { deductionId: string; linkedAccountId: string; monthlyAmount: number }[];
@@ -123,6 +125,8 @@ export default function AddCategoryModal({
   const [description, setDescription] = useState("");
   const [plaidCategories, setPlaidCategories] = useState<string[]>([]);
   const [transferAccountId, setTransferAccountId] = useState("");
+  // null follows the destination account's default; a boolean is your choice.
+  const [includeInBudget, setIncludeInBudget] = useState<boolean | null>(null);
   const [destinationError, setDestinationError] = useState<string | null>(null);
 
   // --- Paycheck fields (only relevant when kind === "income") ---
@@ -135,6 +139,7 @@ export default function AddCategoryModal({
   const isEditing = editingCategory !== null;
   // Active accounts, plus the current destination if it was archived later.
   const transferAccountOptions = accounts.filter((a) => !a.isArchived || a.id === transferAccountId);
+  const budgetDefault = budgetsByDefault(accounts.find((a) => a.id === transferAccountId));
 
   // Accounts selectable as a deduction's contribution destination.
   const contributionEligibleAccounts = useMemo(
@@ -177,6 +182,7 @@ export default function AddCategoryModal({
       setEstimatedMonthly(String(editingCategory.estimatedMonthly ?? 0));
       setDescription(editingCategory.description ?? "");
       setTransferAccountId(editingCategory.transferAccountId ?? "");
+      setIncludeInBudget(typeof editingCategory.includeInBudget === "boolean" ? editingCategory.includeInBudget : null);
       setPlaidCategories(editingCategory.plaidCategories ?? []);
 
       if (editingCategory.paycheckDetails) {
@@ -205,6 +211,7 @@ export default function AddCategoryModal({
       setEstimatedMonthly("0");
       setDescription("");
       setTransferAccountId("");
+      setIncludeInBudget(null);
       setPlaidCategories([]);
       setUsePaycheckProfile(false);
       setPayFrequency("biweekly");
@@ -479,6 +486,7 @@ export default function AddCategoryModal({
       estimatedMonthly: finalEstimatedMonthly,
       description: description.trim(),
       transferAccountId: kind === "transfer" ? transferAccountId : null,
+      includeInBudget: kind === "transfer" ? includeInBudget : null,
       plaidCategories,
       paycheckDetails,
       deductionBreakdown,
@@ -585,6 +593,27 @@ export default function AddCategoryModal({
               >
                 {destinationError ?? "Where this transfer's money ends up."}
               </Typography>
+              <FormControlLabel
+                sx={{ mt: 1.5, ml: 0, width: "100%", justifyContent: "space-between" }}
+                labelPlacement="start"
+                control={
+                  <Switch
+                    checked={includeInBudget ?? budgetDefault}
+                    onChange={(e) => setIncludeInBudget(e.target.checked)}
+                    disabled={isSaving}
+                  />
+                }
+                label={
+                  <Box>
+                    <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                      Include in budget
+                    </Typography>
+                    <Typography variant="caption" color="text.secondary" sx={{ display: "block" }}>
+                      Gives it a line under Savings and investing or Debt payoff. Usually off for checking and credit cards.
+                    </Typography>
+                  </Box>
+                }
+              />
             </Box>
           )}
 

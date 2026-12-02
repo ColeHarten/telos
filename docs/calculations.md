@@ -28,16 +28,28 @@ Months are `YYYY-MM` keys in your local time zone. A transaction belongs to a mo
 
 Budget lines show active categories only. So money on archived categories isn't lost from the totals, `archivedCategoryActuals` adds it up separately (income, expense, and a transaction count). The Budgets page shows it in a warning above the lines (not in the line totals), and the Dashboard includes it in income and spending actuals.
 
-## Savings and debt actuals
+## Savings and debt payoff
 
-`transferActualsByAccount` gives each account the net money moved into it by transfers that month, counted once. This is the **Actual** on Savings (asset accounts) and Debt (liability accounts) budget lines.
+The Budgets page budgets **transfer categories**, not accounts. A transfer category gets a line when `isBudgetedTransfer` says so: its **Include in budget** switch if you set one, otherwise `budgetsByDefault` for its destination account.
 
-- **A linked account** is counted from its own transactions: every transfer into it adds, and every transfer out of it subtracts. A credit card's payments are the money into it.
-- **A manual account** has no transactions of its own, so it's counted from the transfers categorized to it: money sent to it adds, and money taken out of it subtracts.
-- Transfers categorized to a linked account aren't counted again from the sending side.
+| Destination | Default |
+|---|---|
+| Savings, money market, CD, or HSA (Plaid subtype; manual cash accounts whose name contains "sav") | On |
+| Investment, retirement, loan, property, crypto, other | On |
+| Checking and other cash | Off: budget money starts there |
+| Credit card | Off: its purchases are already budgeted as expenses |
+
+Lines whose destination is a liability go under **Debt payoff**; the rest go under **Savings and investing**.
+
+`transferCategoryActuals` gives each budgeted category the net money moved into its destination that month, counted once:
+
+- A transaction in the category counts from the sending side (its amount). A receiving leg in the category counts only when its paired sending leg isn't also in the category.
+- When a category is the only budgeted one for its account, uncategorized transfers seen on that account count too, so a linked 401(k) or loan counts deposits Telos never categorized. Withdrawals subtract.
 - Each total is **floored at 0**, and hidden transactions don't count.
 
-For example, $300 moved from checking to a linked savings account and $100 taken back out gives savings an actual of $200.
+For example, $300 moved from checking to savings in the "Emergency fund" category and $100 taken back out gives that line an actual of $200.
+
+`transferActualsByAccount` (per-account net transfers) is kept for reference but no longer drives the Budgets page.
 
 ## Cash flow
 
@@ -74,12 +86,12 @@ A month's budget is a set of planned amounts, one per line (see [Data model](dat
 |---|---|---|
 | Income | Your amount, or the category's `estimatedMonthly` until you set one | Category actual |
 | Expenses | Your amount, or the category's `estimatedMonthly` until you set one | Category actual |
-| Savings | Your amount, or 0 | Transfers into the account |
-| Debt | Your amount, or 0 | Transfers into the account |
+| Savings and investing | Your amount, or the category's `estimatedMonthly` | Transfer category actual |
+| Debt payoff | Your amount, or the category's `estimatedMonthly` | Transfer category actual |
 
 Budget lines save themselves a moment after you stop typing. Each line is written as its own field with a merge, so edits to different lines from two tabs both survive. While a line has unsaved changes, an update from another tab won't replace what you're typing.
 
-**Uncategorized.** `uncategorizedSpending` adds up money out in the month that's still in Needs Review (uncategorized, not hidden, and not a transfer). The Budgets page shows it as an Uncategorized line under Expenses, with no planned amount, so expense actuals plus this line match the month's cash-flow outflow.
+**Uncategorized.** `uncategorizedSpending` adds up money out in the month that's still in Needs review (uncategorized, not hidden, and not a transfer). The Budgets page shows it as an Uncategorized line under Expenses, with no planned amount, so expense actuals plus this line match the month's cash-flow outflow.
 
 **Shortcuts** (`lib/budgetTools.ts`). `copyLines` gives each line the amount it showed last month: last month's saved line, or the category's estimate (0 for an account) if it was never set. `estimateLines` gives each income and expense line its category's `estimatedMonthly`. Both round to cents, and the page saves them like typed amounts.
 

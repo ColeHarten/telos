@@ -139,6 +139,88 @@ export function transferActualsByAccount(
   return floored;
 }
 
+// Plaid cash subtypes that hold savings rather than spending money.
+const SAVINGS_SUBTYPES = ["savings", "money market", "cd", "hsa"];
+
+/**
+ * Whether a transfer into this account belongs on the budget when the
+ * category doesn't say: yes for savings, investment, retirement, and loan
+ * accounts; no for checking (where budget money starts) and credit cards
+ * (their purchases are already budgeted as expenses).
+ */
+export function budgetsByDefault(
+  account: Pick<Account, "accountType" | "name" | "plaidSubtype"> | undefined
+): boolean {
+  if (!account) return false;
+  if (account.accountType === "credit_card") return false;
+  if (account.accountType === "cash") {
+    const subtype = account.plaidSubtype?.toLowerCase();
+    if (subtype) return SAVINGS_SUBTYPES.includes(subtype);
+    return /sav/i.test(account.name);
+  }
+  return true;
+}
+
+/** True when a transfer category gets a Budgets line: its own switch, or its account's default. */
+export function isBudgetedTransfer(
+  category: Pick<Category, "kind" | "includeInBudget" | "transferAccountId">,
+  accountsById: ReadonlyMap<string, Pick<Account, "accountType" | "name" | "plaidSubtype">>
+): boolean {
+  if (category.kind !== "transfer") return false;
+  if (typeof category.includeInBudget === "boolean") return category.includeInBudget;
+  return budgetsByDefault(category.transferAccountId ? accountsById.get(category.transferAccountId) : undefined);
+}
+
+/**
+ * Actuals per budgeted transfer category for one month: money moved into its
+ * destination account, net of money taken back out, floored at 0. Each move
+ * counts once:
+ * - A transaction in the category counts from the sending side, or from the
+ *   receiving side when its paired sending leg isn't also in the category.
+ * - When a category is the only budgeted one for its account, uncategorized
+ *   transfers seen on that account count too (a linked 401(k) or loan
+ *   receiving money Telos never categorized).
+ */
+export function transferCategoryActuals(
+  transactions: readonly Transaction[],
+  categories: readonly Pick<Category, "id" | "transferAccountId">[],
+  monthKey: string
+): Map<string, number> {
+  const byId = new Map(categories.map((category) => [category.id, category]));
+  const perAccount = new Map<string, string[]>();
+  for (const category of categories) {
+    if (!category.transferAccountId) continue;
+    perAccount.set(category.transferAccountId, [...(perAccount.get(category.transferAccountId) ?? []), category.id]);
+  }
+  const txById = new Map(transactions.map((tx) => [tx.id, tx]));
+  const pairedInto = (tx: Transaction, categoryId: string) => {
+    const partner = tx.transferPairId ? txById.get(tx.transferPairId) : undefined;
+    return Boolean(partner && !partner.hidden && partner.categoryId === categoryId);
+  };
+
+  const net = new Map<string, number>();
+  const add = (id: string, value: number) => net.set(id, (net.get(id) ?? 0) + value);
+
+  for (const tx of transactions) {
+    if (tx.hidden || !isInMonth(tx.date, monthKey)) continue;
+    const category = tx.categoryKind === "transfer" && tx.categoryId ? byId.get(tx.categoryId) : undefined;
+    if (category) {
+      // Plaid amounts are positive for money out, so the sending leg adds its amount.
+      if (tx.originAccId !== category.transferAccountId) add(category.id, tx.amount);
+      else if (!pairedInto(tx, category.id)) add(category.id, -tx.amount);
+      continue;
+    }
+    if (tx.categoryKind || !isTransfer(tx)) continue;
+    const owners = perAccount.get(tx.originAccId);
+    if (owners?.length !== 1) continue;
+    if (!pairedInto(tx, owners[0])) add(owners[0], -tx.amount);
+  }
+
+  const floored = new Map<string, number>();
+  for (const [id, value] of net) floored.set(id, Math.round(Math.max(0, value) * 100) / 100);
+  return floored;
+}
+
 export type CashFlow = { inflow: number; outflow: number; net: number };
 
 /**
@@ -156,7 +238,7 @@ export function plannedAmount(
 }
 
 /**
- * Money out in one month that has no category yet (Needs Review). Budgets
+ * Money out in one month that has no category yet (Needs review). Budgets
  * show it as its own line, so their actuals add up to cash flow.
  */
 export function uncategorizedSpending(

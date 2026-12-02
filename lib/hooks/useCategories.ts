@@ -26,6 +26,8 @@ type AddCategoryPayload = {
   estimatedMonthly: number;
   description?: string;
   transferAccountId?: string | null;
+  /** Transfer categories only; null uses the destination account's default. */
+  includeInBudget?: boolean | null;
   paycheckDetails?: PaycheckDetails | null;
   /** Plaid categories (primary or detailed codes) whose transactions land here. */
   plaidCategories?: string[];
@@ -81,6 +83,7 @@ export function useCategories(user: AuthUser | null, authLoading: boolean) {
             description: data.description ?? "",
             plaidCategories: data.plaidCategories ?? [],
             transferAccountId: data.transferAccountId ?? null,
+            includeInBudget: typeof data.includeInBudget === "boolean" ? data.includeInBudget : null,
             sourceIncomeCategoryId: data.sourceIncomeCategoryId ?? null,
             sourceDeductionId: data.sourceDeductionId ?? null,
             paycheckDetails: data.paycheckDetails ?? null,
@@ -115,6 +118,7 @@ export function useCategories(user: AuthUser | null, authLoading: boolean) {
         description: payload.description ?? "",
         plaidCategories: payload.plaidCategories ?? [],
         transferAccountId: payload.kind === "transfer" ? payload.transferAccountId ?? null : null,
+        includeInBudget: payload.kind === "transfer" ? payload.includeInBudget ?? null : null,
         paycheckDetails: payload.kind === "income" ? payload.paycheckDetails ?? null : null,
         sourceIncomeCategoryId: payload.sourceIncomeCategoryId ?? null,
         sourceDeductionId: payload.sourceDeductionId ?? null,

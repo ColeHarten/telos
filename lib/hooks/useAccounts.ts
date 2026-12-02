@@ -76,6 +76,7 @@ export function useAccounts(user: AuthUser | null, authLoading: boolean) {
             plaidAccountId: data.plaidAccountId ?? null,
             plaidItemId: data.plaidItemId ?? null,
             plaidMask: data.plaidMask ?? null,
+            plaidSubtype: data.plaidSubtype ?? null,
             plaidInstitutionId: data.plaidInstitutionId ?? null,
             plaidClosed: data.plaidClosed === true,
             balanceUpdatedAt: typeof data.balanceUpdatedAt === "number" ? data.balanceUpdatedAt : null,

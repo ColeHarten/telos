@@ -93,14 +93,14 @@ The doc id is Plaid's `transaction_id`. The server writes every field; the brows
 | `paymentChannel` | string or null | `online`, `in store`, or `other` |
 | `removedByPlaid` | boolean | `true` once Plaid removes it. Hidden at once and deleted when the sync loop ends. |
 | `plaidSeenAt` | number (ms) | When a sync last received it from Plaid. A rebuild deletes what it didn't see again. |
-| `categoryKind` | string or null | `income`, `expense`, `transfer`, or null (Needs Review) |
+| `categoryKind` | string or null | `income`, `expense`, `transfer`, or null (Needs review) |
 | `categoryId` | string or null | The Telos category |
 | `transferAccountId` | string or null | For transfers, the destination account. Stored on the transaction so it survives if the category is later deleted. |
 | `categorySource` | string or null | Who set the category: `user`, `rule`, `merchant` (merchant memory), or `plaid` (a mapping). Automation never changes `user`. |
 | `ruleId` | string or null | The first rule that matched, whether or not it set the category |
-| `suggestedCategoryId` | string or null | A less confident Plaid match, shown in Needs Review to accept |
+| `suggestedCategoryId` | string or null | A less confident Plaid match, shown in Needs review to accept |
 | `customName` | string or null | Your name for the transaction (or a rule's), up to 120 characters |
-| `hidden` | boolean | Left out of budgets, cash flow, and Needs Review |
+| `hidden` | boolean | Left out of budgets, cash flow, and Needs review |
 | `notes` | string or null | Up to 1,000 characters |
 | `createdAt`, `updatedAt` | number or timestamp | |
 
@@ -120,6 +120,7 @@ The browser shows `customName`, then `merchantName`, then `rawName`. Pages read 
 | `groupId` | string or null | Optional |
 | `plaidCategories` | array of strings | Plaid category codes (primary or detailed) whose transactions land here. See [Categorization](categorization.md#plaid-mappings). |
 | `transferAccountId` | string or null | Transfer categories: the destination account |
+| `includeInBudget` | boolean or null | Transfer categories: whether it gets a Budgets line. null uses the destination account's default |
 | `paycheckDetails` | object or null | Income categories only. See below. |
 | `sourceIncomeCategoryId`, `sourceDeductionId` | string or null | Set only on transfer categories created from a paycheck deduction |
 | `createdAt`, `updatedAt` | timestamp | |
@@ -143,7 +144,7 @@ One doc per month, for example `budgets/2026-11`.
 | `lines` | map | Line id to a line object (below) |
 | `updatedAt` | timestamp | |
 
-Line ids are `category_<categoryId>` for income and expense lines, and `account_<accountId>` for savings and debt lines. Each line is `{ id, lineType, categoryId, planned }`, where `categoryId` holds the category or account id. Each line is saved as its own field, so two tabs can't overwrite each other's lines.
+Line ids are `category_<categoryId>` for every line, including savings and debt payoff (which are transfer categories). Older `account_<accountId>` lines may still be stored but are no longer shown. Each line is `{ id, lineType, categoryId, planned }`, where `categoryId` holds the category or account id. Each line is saved as its own field, so two tabs can't overwrite each other's lines.
 
 ## `rules/{ruleId}`
 

@@ -11,6 +11,9 @@ import {
   plannedAmount,
   shiftMonthKey,
   transferActualsByAccount,
+  transferCategoryActuals,
+  budgetsByDefault,
+  isBudgetedTransfer,
   uncategorizedSpending,
 } from "@/lib/budgetCalculations";
 import type { Account, Category, Transaction } from "@/lib/types/types";
@@ -239,5 +242,53 @@ describe("plannedAmount", () => {
 
   it("keeps a saved zero", () => {
     expect(plannedAmount(groceries, { category_food: { planned: 0 } })).toBe(0);
+  });
+});
+
+describe("budgeted transfers", () => {
+  it("defaults on for savings, investments, and loans, off for checking and cards", () => {
+    expect(budgetsByDefault(account({ accountType: "cash", plaidSubtype: "savings" }))).toBe(true);
+    expect(budgetsByDefault(account({ accountType: "cash", plaidSubtype: "checking", name: "Savings-ish" }))).toBe(false);
+    expect(budgetsByDefault(account({ accountType: "cash", name: "Emergency Savings" }))).toBe(true);
+    expect(budgetsByDefault(account({ accountType: "cash", name: "Checking" }))).toBe(false);
+    expect(budgetsByDefault(account({ accountType: "credit_card", normalBalance: "liability" }))).toBe(false);
+    expect(budgetsByDefault(account({ accountType: "retirement" }))).toBe(true);
+    expect(budgetsByDefault(account({ accountType: "loan", normalBalance: "liability" }))).toBe(true);
+    expect(budgetsByDefault(undefined)).toBe(false);
+  });
+
+  it("lets the category's switch override the default", () => {
+    const accounts = new Map([["card", account({ id: "card", accountType: "credit_card" })]]);
+    expect(isBudgetedTransfer({ kind: "transfer", transferAccountId: "card", includeInBudget: null }, accounts)).toBe(false);
+    expect(isBudgetedTransfer({ kind: "transfer", transferAccountId: "card", includeInBudget: true }, accounts)).toBe(true);
+    expect(isBudgetedTransfer({ kind: "expense", transferAccountId: null, includeInBudget: true }, accounts)).toBe(false);
+  });
+
+  it("counts each move once and nets withdrawals", () => {
+    const categories = [{ id: "save", transferAccountId: "savings" }];
+    const transactions = [
+      // Sending leg in the category, receiving leg paired and also categorized: counted once.
+      tx({ id: "a", categoryKind: "transfer", categoryId: "save", transferAccountId: "savings", amount: 300 }),
+      tx({ id: "b", originAccId: "savings", categoryKind: "transfer", categoryId: "save", transferAccountId: "savings", amount: -300, transferPairId: "a" }),
+      // An uncategorized withdrawal seen on the savings account counts against it.
+      tx({ id: "c", originAccId: "savings", amount: 100, plaidCategoryPrimary: "TRANSFER_OUT" }),
+      // Hidden never counts.
+      tx({ id: "d", categoryKind: "transfer", categoryId: "save", transferAccountId: "savings", amount: 999, hidden: true }),
+    ];
+    expect(transferCategoryActuals(transactions, categories, "2026-03").get("save")).toBe(200);
+  });
+
+  it("counts a lone receiving leg, and skips uncategorized moves when two categories share an account", () => {
+    const categories = [
+      { id: "roth", transferAccountId: "brokerage" },
+      { id: "house", transferAccountId: "brokerage" },
+    ];
+    const transactions = [
+      tx({ id: "a", originAccId: "brokerage", categoryKind: "transfer", categoryId: "roth", transferAccountId: "brokerage", amount: -500 }),
+      tx({ id: "b", originAccId: "brokerage", amount: -250, plaidCategoryPrimary: "TRANSFER_IN" }),
+    ];
+    const actuals = transferCategoryActuals(transactions, categories, "2026-03");
+    expect(actuals.get("roth")).toBe(500);
+    expect(actuals.get("house")).toBeUndefined();
   });
 });

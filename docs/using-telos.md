@@ -107,13 +107,15 @@ Pick a month. Lines are grouped into:
 |---|---|---|
 | Income | Each active income category | Income received, net of reversals |
 | Expenses | Each active expense category | Spending, net of refunds |
-| Savings | Each active asset account | Net money moved in by transfers (withdrawals count against it) |
-| Debt | Each active liability account | Payments into the account |
+| Savings and investing | Each transfer category with Include in budget on that goes to an asset account | Net money moved in (withdrawals count against it) |
+| Debt payoff | Each transfer category with Include in budget on that goes to a loan or other liability | Payments into the account |
 
-Type a planned amount and it saves on its own a moment later. A category line you haven't set yet shows the category's monthly estimate, and the totals count it; an account line shows 0. Edits in two browser tabs don't overwrite each other.
+Type a planned amount and it saves on its own a moment later. A category line you haven't set yet shows the category's monthly estimate, and the totals count it. Edits in two browser tabs don't overwrite each other.
 
 - **Copy last month** sets every line to the amount it showed last month, estimates included.
-- **Fill from estimates** sets every income and expense line to its category's monthly estimate. Savings and debt lines stay as they are.
+- **Fill from estimates** sets every income and expense line to its category's monthly estimate. Savings and debt payoff lines stay as they are.
+
+**Include in budget** is a switch on each transfer category. It starts on for savings, investment, retirement, and loan accounts, and off for checking and credit cards (card purchases are already in Expenses). Turn it on for a card only if you're paying down an old balance on purpose.
 - Both ask first, and save like typed amounts.
 
 **Uncategorized** (the last Expenses line) is money out this month that's still in Needs review, so the actuals add up to your cash flow. It has no planned amount; its link opens Transactions.
