@@ -94,11 +94,12 @@ export function MonthPickerControl({
         display: "flex",
         flexDirection: "row",
         alignItems: "center",
-        border: "1px solid",
+        // Phones: a borderless white group with blue chevrons, like iOS.
+        border: { xs: "none", md: "1px solid" },
         borderColor: "divider",
-        borderRadius: "8px",
+        borderRadius: { xs: "10px", md: "8px" },
         bgcolor: "background.paper",
-        height: "40px",
+        height: { xs: "44px", md: "40px" },
         overflow: "hidden",
       }}
     >
@@ -110,13 +111,14 @@ export function MonthPickerControl({
             sx={{
               borderRadius: 0,
               height: "100%",
-              px: "8px",
+              px: { xs: "14px", md: "8px" },
+              color: { xs: "primary.main", md: "action.active" },
             }}
           >
-            <ChevronLeftRoundedIcon sx={{ fontSize: 20 }} />
+            <ChevronLeftRoundedIcon sx={{ fontSize: { xs: 24, md: 20 } }} />
           </IconButton>
 
-          <Divider orientation="vertical" flexItem />
+          <Divider orientation="vertical" flexItem sx={{ display: { xs: "none", md: "block" } }} />
         </>
       )}
 
@@ -152,7 +154,7 @@ export function MonthPickerControl({
 
       {showStepButtons && (
         <>
-          <Divider orientation="vertical" flexItem />
+          <Divider orientation="vertical" flexItem sx={{ display: { xs: "none", md: "block" } }} />
 
           <IconButton
             onClick={() => onChange(shiftMonthKey(monthKey, 1))}
@@ -160,7 +162,8 @@ export function MonthPickerControl({
             sx={{
               borderRadius: 0,
               height: "100%",
-              px: "8px",
+              px: { xs: "14px", md: "8px" },
+              color: { xs: "primary.main", md: "action.active" },
             }}
           >
             <ChevronRightRoundedIcon sx={{ fontSize: 20 }} />

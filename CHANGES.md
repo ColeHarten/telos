@@ -2,6 +2,16 @@
 
 Running log for the `production-hardening` branch: one section and one commit per stage.
 
+## iPhone polish (phone only)
+
+- Month picker: centered month, borderless white group, blue chevrons, 44pt height.
+- Sync status in the nav bar is plain grey text, tinted only while syncing or when a bank needs attention.
+- 44pt tap targets for icon buttons (36pt for small ones).
+- Sheets use the iOS curve and a lighter backdrop; toasts are dark rounded pills above the tab bar.
+- One card padding (16px), iOS-grey progress tracks and skeletons, hairline skeleton rows.
+- Tooltips are off on phones; text size no longer jumps on rotate.
+- Desktop is unchanged.
+
 ## Review count badge
 
 On phones, the Transactions tab shows how many transactions need review (a red number, 99+ above 99) in place of a dot. The Home Screen icon shows the same number once notifications are allowed for Telos, and clears at zero. The desktop sidebar already showed the count.

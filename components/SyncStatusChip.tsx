@@ -93,6 +93,10 @@ export default function SyncStatusChip({ connections }: { connections: PlaidConn
           fontWeight: 600,
           borderRadius: 2,
           ...tone,
+          // Phones: plain text in the nav bar, tinted only when busy or in trouble.
+          borderColor: { xs: "transparent", md: tone.borderColor },
+          bgcolor: { xs: status.tone === "ok" ? "transparent" : tone.bgcolor, md: tone.bgcolor },
+          color: { xs: status.tone === "ok" ? "rgba(60, 60, 67, 0.6)" : tone.color, md: tone.color },
           "& .MuiChip-icon": { color: "inherit", fontSize: 16, ml: 0.75 },
         }}
       />

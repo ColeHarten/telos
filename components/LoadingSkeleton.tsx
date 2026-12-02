@@ -13,10 +13,10 @@ export function ListSkeleton({ rows = 6 }: { rows?: number }) {
             display: "flex",
             alignItems: "center",
             gap: 1.5,
-            px: 2.5,
             py: 1.75,
-            borderTop: index === 0 ? "none" : "1px solid",
-            borderColor: "grey.100",
+            px: { xs: 2, md: 2.5 },
+            borderTop: index === 0 ? "none" : { xs: "0.5px solid", md: "1px solid" },
+            borderColor: { xs: "rgba(60, 60, 67, 0.18)", md: "grey.100" },
           }}
         >
           <Skeleton variant="circular" width={32} height={32} />

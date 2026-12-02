@@ -106,7 +106,13 @@ const theme = createTheme({
         // Digits all the same width, so amounts line up in columns.
         body: {
           fontVariantNumeric: "tabular-nums",
-          [BELOW_MD]: { backgroundColor: ios.background, WebkitTapHighlightColor: "transparent" },
+          [BELOW_MD]: {
+            backgroundColor: ios.background,
+            WebkitTapHighlightColor: "transparent",
+            // Keep iOS from enlarging text on rotate, and smooth the system font.
+            WebkitTextSizeAdjust: "100%",
+            WebkitFontSmoothing: "antialiased",
+          },
         },
         // iOS has no ripples: rows and buttons dim or grey out while pressed instead.
         [BELOW_MD]: { ".MuiTouchRipple-root": { display: "none" } },
@@ -151,7 +157,10 @@ const theme = createTheme({
     },
     MuiIconButton: {
       styleOverrides: {
+        // 44pt tap targets on phones (36 for small buttons), per Apple's guidelines.
         root: { [BELOW_MD]: { "&:active": { opacity: 0.5 } } },
+        sizeMedium: { [BELOW_MD]: { minWidth: 44, minHeight: 44 } },
+        sizeSmall: { [BELOW_MD]: { minWidth: 36, minHeight: 36 } },
       },
     },
     MuiPopover: {
@@ -320,6 +329,18 @@ const theme = createTheme({
         input: { [BELOW_MD]: { fontSize: 16 } },
       },
     },
+    // A lighter dim behind sheets and menus, as on iOS.
+    MuiBackdrop: {
+      styleOverrides: {
+        root: { [BELOW_MD]: { "&:not(.MuiBackdrop-invisible)": { backgroundColor: "rgba(0, 0, 0, 0.3)" } } },
+      },
+    },
+    // Cards share one padding on phones, so every group lines up.
+    MuiCardContent: {
+      styleOverrides: {
+        root: { [BELOW_MD]: { padding: 16, "&:last-child": { paddingBottom: 16 } } },
+      },
+    },
     MuiDrawer: {
       styleOverrides: {
         // MUI 9 has no paperAnchorBottom slot, so the bottom sheet's paper is styled from the root.
@@ -328,6 +349,8 @@ const theme = createTheme({
             borderTopLeftRadius: SHEET_RADIUS,
             borderTopRightRadius: SHEET_RADIUS,
             paddingBottom: "env(safe-area-inset-bottom)",
+            // The iOS sheet curve: fast start, long soft landing.
+            [BELOW_MD]: { transitionTimingFunction: "cubic-bezier(0.32, 0.72, 0, 1) !important" },
           },
         },
       },
@@ -336,11 +359,19 @@ const theme = createTheme({
       styleOverrides: {
         tooltip: { backgroundColor: slate[900], fontSize: "0.75rem", fontWeight: 500, borderRadius: 6, padding: "6px 10px" },
         arrow: { color: slate[900] },
+        // Touch screens show tooltips on a long press, which iOS apps don't do.
+        popper: { [BELOW_MD]: { display: "none" } },
       },
     },
     MuiAlert: {
       styleOverrides: {
-        root: { borderRadius: 12 },
+        root: { borderRadius: 12, [BELOW_MD]: { border: "none" } },
+      },
+    },
+    // Phones: a dark rounded toast above the tab bar.
+    MuiSnackbarContent: {
+      styleOverrides: {
+        root: { [BELOW_MD]: { borderRadius: 14, backgroundColor: "rgba(30, 30, 30, 0.94)", backdropFilter: "blur(20px)", fontSize: "0.9375rem" } },
       },
     },
     MuiSnackbar: {
@@ -360,12 +391,13 @@ const theme = createTheme({
     },
     MuiLinearProgress: {
       styleOverrides: {
-        root: { borderRadius: 999, backgroundColor: slate[100] },
+        root: { borderRadius: 999, backgroundColor: slate[100], [BELOW_MD]: { height: 6, backgroundColor: ios.fill } },
         bar: { borderRadius: 999 },
       },
     },
     MuiSkeleton: {
       defaultProps: { animation: "wave" },
+      styleOverrides: { root: { [BELOW_MD]: { backgroundColor: ios.fill } } },
     },
   },
 });
