@@ -50,6 +50,7 @@ Fill in `.env.local`:
 | `ENCRYPTION_KEY_PREVIOUS` | Server | Leave blank. Only used while rotating keys (see [Operations](operations.md)). |
 | `PLAID_REDIRECT_URI` | Server | Leave blank locally. In production, `https://<your domain>/oauth` (see [Plaid and sync](plaid-and-sync.md#oauth-banks)). |
 | `PLAID_ITEM_LIMIT` | Server | Leave blank (10, Plaid's free Trial). Only for a plan with a different limit. |
+| `PLAID_WEBHOOK_URL` | Server | Leave blank. Production on Vercel works it out; local development registers no webhooks (see [Plaid and sync](plaid-and-sync.md#webhooks)). |
 | `CSP_ENFORCE` | Build | Leave blank. `true` enforces the Content Security Policy (see [Security](security.md#4-security-headers)). |
 
 Never prefix a secret with `NEXT_PUBLIC_`. Anything with that prefix is sent to the browser.

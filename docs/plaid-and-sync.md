@@ -96,8 +96,9 @@ Afterwards the browser syncs that bank. Every sync begins by reconciling account
 | A bank whose last sync failed | Once its data is six hours old, then at most every 30 minutes |
 | The sync chip, Refresh balances (Accounts), Refresh (a bank's card) | When pressed |
 | Linking, Manage accounts, Reconnect, Rebuild | Right after |
+| A Plaid webhook | As soon as Plaid has new transactions for a bank, or its login breaks or is fixed (see [Webhooks](#webhooks)) |
 
-The automatic syncs come from `useAutoSync` in the signed-in layout. They run only while the tab is visible, and skip banks that need you to sign in again. There are no webhooks yet.
+The automatic syncs come from `useAutoSync` in the signed-in layout. They run only while the tab is visible, and skip banks that need you to sign in again. Webhook syncs run on the server, with Telos closed.
 
 ## How a sync works
 
@@ -139,6 +140,17 @@ One failing bank never stops the others. The sync chip shows how long ago the le
 ## Refresh from bank
 
 Plaid checks each bank for new transactions one to four times a day. **Refresh** on a bank's card calls `/transactions/refresh`, which asks Plaid to check now. New transactions arrive over the next few minutes, and Telos syncs every two minutes for ten minutes afterwards.
+
+## Webhooks
+
+Plaid calls `POST /api/plaid/webhook` when a bank has new transactions (`SYNC_UPDATES_AVAILABLE`) or its login breaks or is fixed (`ITEM` `ERROR`, `LOGIN_REPAIRED`, `USER_PERMISSION_REVOKED`). Telos answers at once, then syncs that bank as its owner and checks budget alerts, so new transactions are saved and alerts sent without the app open. Other webhooks are acknowledged and ignored.
+
+- **Proof it's Plaid.** Every webhook carries a `Plaid-Verification` header: an ES256 JWT holding the SHA-256 of the body. Telos fetches Plaid's key for it (`/webhook_verification_key/get`, cached per server instance), checks the signature, the body hash, and that it was sent within five minutes, and rejects anything else with 401. The pure check is `lib/services/webhookVerify.ts`.
+- **Finding the user.** A webhook names only the item, so `plaidWebhookItems/{itemId}` records each connection's owner.
+- **Registering.** New links include the webhook in their link token. Existing connections register on their next sync (`/item/webhook/update`, no relink and no connection used), which also writes the owner doc. A failure is logged and retried at the next sync.
+- **Where it points.** `PLAID_WEBHOOK_URL` if set, otherwise `https://<production domain>/api/plaid/webhook` on Vercel's production deployment. Local development and previews register nothing. After changing domains, each connection re-registers on its next sync.
+- **Overlap.** A webhook sync takes the same lease as any other sync, so it never runs alongside one. A sync that runs out of time saves its place, and the next sync continues.
+- **Not faster than the bank.** Plaid still checks each bank one to four times a day, and banks such as Capital One send transactions only once they post.
 
 ## Rebuild from Plaid
 

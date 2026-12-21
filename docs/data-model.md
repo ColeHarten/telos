@@ -36,6 +36,7 @@ plaidUsage/{env}                     Connections created, across all users (serv
 | `balanceSnapshots` | Server | Read |
 | `rateLimits` | Server | Nothing |
 | `plaidUsage` | Server | Nothing |
+| `plaidWebhookItems` | Server | Nothing |
 
 Timestamps are a mix of Firestore server timestamps (browser writes) and millisecond numbers (server writes). Code that reads them handles both.
 
@@ -198,6 +199,7 @@ One doc per bank connection. The browser has no access at all.
 | `consentCheckedAt` | number (ms) | When the consent expiry was last read from Plaid (once a day) |
 | `lastSyncStartedAt` | number (ms) | When a sync last started; the least recent goes first |
 | `syncLeaseId`, `syncLeaseUntil` | string, number | Present only while a sync, rebuild, or disconnect is running |
+| `webhookUrl` | string | Where Plaid sends this connection's webhooks, once registered |
 | `createdAt` | number (ms) | |
 
 ## `plaidItemStatus/{itemId}` (browser reads)
@@ -227,6 +229,15 @@ One doc per linked account per day (UTC), written by every sync, so balance hist
 | `accountId` | string | The account doc id |
 | `date` | string | `YYYY-MM-DD` |
 | `current`, `available`, `limit` | number or null | As Plaid reports them |
+| `updatedAt` | number (ms) | |
+
+## `plaidWebhookItems/{itemId}` (server only)
+
+Top level, keyed by Plaid's item id. A webhook names only the item, so this is how it finds its user. Written when a connection registers its webhook, deleted when it's disconnected. The rules have no match for it, so the browser has no access.
+
+| Field | Type | Notes |
+|---|---|---|
+| `uid` | string | The connection's owner |
 | `updatedAt` | number (ms) | |
 
 ## `rateLimits/{uid}_{bucket}` (server only)

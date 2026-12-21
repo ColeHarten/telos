@@ -148,6 +148,14 @@ Disconnects a bank. Its accounts become manual accounts with their history and l
 
 A connection that's already gone still succeeds.
 
+### `POST /api/plaid/webhook`
+
+Called by Plaid, not the browser. No sign-in: the `Plaid-Verification` header is checked instead (see [Plaid and sync](plaid-and-sync.md#webhooks)).
+
+- **Body:** Plaid's webhook JSON (`webhook_type`, `webhook_code`, `item_id`, `environment`).
+- **Returns:** `{ "received": true }` at once; any sync runs after the response. 401 if verification fails.
+- **Rate limit:** none
+
 ### `POST /api/accounts/delete`
 
 Permanently deletes an archived account, its own transactions, and its balance snapshots. Never disconnects a bank.

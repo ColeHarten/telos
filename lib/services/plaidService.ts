@@ -12,6 +12,7 @@ import {
 import type { AccountType, NormalBalance } from "@/lib/types/types";
 import { logInfo } from "./logging";
 import { parsePlaidEnv, type PlaidEnv } from "./plaidEnv";
+import type { WebhookKey } from "./webhookVerify";
 
 const PLAID_CLIENT_NAME = "Telos";
 const PLAID_COUNTRY_CODES: CountryCode[] = [CountryCode.Us];
@@ -35,6 +36,19 @@ function requireEnv(name: "PLAID_CLIENT_ID" | "PLAID_SECRET"): string {
  */
 function redirectUri(): string | undefined {
   return process.env.PLAID_REDIRECT_URI || undefined;
+}
+
+/**
+ * Where Plaid sends webhooks: PLAID_WEBHOOK_URL if set, otherwise the
+ * production domain, on Vercel's production deployment only. Null for local
+ * development and previews, which never register a webhook.
+ */
+export function webhookUrl(): string | null {
+  const explicit = process.env.PLAID_WEBHOOK_URL?.trim();
+  if (explicit) return explicit;
+  const host = process.env.VERCEL_PROJECT_PRODUCTION_URL?.trim();
+  if (process.env.VERCEL_ENV === "production" && host) return `https://${host}/api/plaid/webhook`;
+  return null;
 }
 
 let client: PlaidApi | null = null;
@@ -70,6 +84,8 @@ export async function createLinkToken(uid: string): Promise<string> {
   };
   const uri = redirectUri();
   if (uri) request.redirect_uri = uri;
+  const hook = webhookUrl();
+  if (hook) request.webhook = hook;
 
   const res = await getPlaidClient().linkTokenCreate(request);
   return res.data.link_token;
@@ -151,6 +167,17 @@ export async function syncTransactionsPage(accessToken: string, cursor: string) 
 }
 
 /** Asks Plaid to check the bank for new transactions now. They arrive at the next sync. */
+/** Points a connection's webhooks at `url`. No relink, and no connection is used. */
+export async function updateItemWebhook(accessToken: string, url: string): Promise<void> {
+  await getPlaidClient().itemWebhookUpdate({ access_token: accessToken, webhook: url });
+}
+
+/** The public key Plaid signed a webhook with. */
+export async function getWebhookVerificationKey(keyId: string): Promise<WebhookKey> {
+  const { key } = (await getPlaidClient().webhookVerificationKeyGet({ key_id: keyId })).data;
+  return { kty: key.kty, crv: key.crv, x: key.x, y: key.y, expired_at: key.expired_at ?? null };
+}
+
 export async function refreshTransactions(accessToken: string): Promise<void> {
   await getPlaidClient().transactionsRefresh({ access_token: accessToken });
 }

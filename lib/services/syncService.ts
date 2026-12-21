@@ -27,6 +27,8 @@ import {
   refreshTransactions,
   removeItem,
   syncTransactionsPage,
+  updateItemWebhook,
+  webhookUrl,
 } from "./plaidService";
 import { categorizeTransaction } from "@/lib/categorization";
 import { buildRulesContext } from "./ruleEngine";
@@ -78,6 +80,8 @@ interface PlaidItemDoc {
   lastSyncStartedAt?: number;
   syncLeaseId?: string;
   syncLeaseUntil?: number;
+  /** Where Plaid sends this connection's webhooks, once registered. */
+  webhookUrl?: string;
 }
 
 export type NewAccountSummary = { id: string; name: string; accountType: AccountType };
@@ -143,6 +147,15 @@ export function plaidItemsCollection(uid: string) {
 }
 
 /** Sync status the browser can read: one doc per connection, same id as plaidItems. */
+/**
+ * Who owns each connection, keyed by Plaid's item id. A webhook names only the
+ * item, so this is how it finds its user. Server only; the rules have no match
+ * for it, so the browser has no access.
+ */
+export function webhookItemsCollection() {
+  return getAdminDb().collection("plaidWebhookItems");
+}
+
 export function plaidItemStatusCollection(uid: string) {
   return userDoc(uid).collection("plaidItemStatus");
 }
@@ -542,6 +555,24 @@ async function completeLoop(
  * accounts first, then transactions page by page. Returns more: true when it
  * stopped early; the next call carries on from the saved cursor.
  */
+/**
+ * Points the connection's webhooks at this deployment, once, and records its
+ * owner first so the first webhook can find it. Existing connections register
+ * on their next sync, with no relink. A failure is retried at the next sync
+ * and never fails this one.
+ */
+async function ensureWebhook(uid: string, itemId: string, itemRef: DocumentReference, item: PlaidItemDoc, accessToken: string): Promise<void> {
+  const url = webhookUrl();
+  if (!url || item.webhookUrl === url) return;
+  try {
+    await webhookItemsCollection().doc(itemId).set({ uid, updatedAt: Date.now() });
+    await updateItemWebhook(accessToken, url);
+    await itemRef.update({ webhookUrl: url });
+  } catch (err) {
+    logWarn("sync", "Could not register the webhook; retrying at the next sync", { itemId, ...errorFields(err) });
+  }
+}
+
 export async function syncPlaidItem(uid: string, itemId: string, deadline: number): Promise<SyncItemResult> {
   const itemRef = plaidItemsCollection(uid).doc(itemId);
   const leaseId = await acquireLease(itemRef);
@@ -551,6 +582,7 @@ export async function syncPlaidItem(uid: string, itemId: string, deadline: numbe
     const item = (await itemRef.get()).data() as PlaidItemDoc;
     const { plaintext: accessToken, needsReencryption } = decryptSecretWithStatus(item.accessToken);
     if (needsReencryption) await itemRef.update({ accessToken: encryptSecret(accessToken) });
+    await ensureWebhook(uid, itemId, itemRef, item, accessToken);
 
     // Accounts first, so newly shared accounts have docs before their transactions arrive.
     const accounts = await reconcileItemAccounts(uid, itemId, item, await fetchAccounts(accessToken));
@@ -818,6 +850,7 @@ export async function disconnectPlaidItem(uid: string, itemId: string): Promise<
   const batch = db.batch();
   batch.delete(itemRef);
   batch.delete(plaidItemStatusCollection(uid).doc(itemId));
+  batch.delete(webhookItemsCollection().doc(itemId));
   accounts.docs.forEach((d) =>
     batch.update(d.ref, { isManual: true, plaidItemId: null, plaidAccountId: null, plaidClosed: false, updatedAt: now })
   );

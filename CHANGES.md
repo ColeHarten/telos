@@ -2,6 +2,14 @@
 
 Running log for the `production-hardening` branch: one section and one commit per stage.
 
+## Plaid webhooks
+
+- Plaid now tells Telos when a bank has new transactions, and Telos syncs it on the server right away, with the app closed. Budget alerts are checked after each of these syncs, so they arrive soon after a purchase reaches Plaid. A login that breaks shows Reconnect without waiting for you to open the app.
+- New route `POST /api/plaid/webhook`. It accepts only webhooks signed by Plaid (ES256 JWT in `Plaid-Verification`, body hash, five-minute window) and answers before syncing. Pure checks in `lib/services/webhookVerify.ts`, with tests; I/O in `lib/services/plaidWebhook.ts`.
+- New links include the webhook. Existing connections register on their next sync, with no relink and no connection used.
+- New server-only collection `plaidWebhookItems/{itemId}` (the owner of each connection) and `webhookUrl` on `plaidItems`. No rules change: the rules have no match for the new collection, so the browser can't reach it.
+- Optional `PLAID_WEBHOOK_URL`. Leave it empty; production on Vercel works out the address, and local development and previews register nothing.
+
 ## Cleanup and input checks
 
 - **Budgets:** Copy last month and Fill from estimates move into one **...** menu next to the month ("Copy (month) budget" and "Reset to estimates"). Typed amounts accept "$" and commas, so "1,200" no longer saves as 0; negative amounts count as 0. The save-error message can be dismissed.
