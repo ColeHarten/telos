@@ -187,7 +187,16 @@ export default function usePlaidAccountLink(options: PlaidAccountLinkOptions = {
           // Sync now so newly shared accounts and a cleared login error show up.
           setFinishing(true);
           runSync(updateModeItemId, { afterCurrent: true })
-            .then((summary) => callbacks.current.onUpdateComplete?.(summary))
+            .then((summary) => {
+              const ui = callbacks.current;
+              if (summary.itemsNeedingReauth.length) {
+                ui.onLinkError?.("The bank still needs you to sign in. Use Reconnect.");
+              } else if (summary.itemsFailed.length || summary.itemsOtherEnv.length) {
+                ui.onLinkError?.("Could not verify the bank update. Check Bank connections and sync again.");
+              } else if (summary.itemsInProgress.length || summary.more) {
+                ui.onLinkError?.("Verification is pending. Check Bank connections after the next sync.");
+              } else ui.onUpdateComplete?.(summary);
+            })
             .catch((error: unknown) => {
               console.error(error);
               callbacks.current.onLinkError?.("The bank is updated, but the sync after it failed. Try Refresh.");

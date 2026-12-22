@@ -27,6 +27,7 @@ export type PlaidUsage = { env: "sandbox" | "production"; used: number; limit: n
 // About seven minutes of importing per run; the auto-sync picks up the rest.
 const MAX_ROUNDS = 10;
 
+let runningScope: string | undefined;
 let running: Promise<SyncSummary> | null = null;
 const runningListeners = new Set<() => void>();
 
@@ -100,12 +101,13 @@ async function syncRounds(itemId: string | undefined): Promise<SyncSummary> {
 }
 
 /**
- * Syncs every bank, or one. A sync already running in this tab is joined
+ * Syncs every bank, or one. A sync for the same scope in this tab is joined
  * rather than repeated; afterCurrent queues a fresh one behind it instead,
  * for changes the running sync can't have seen (Manage accounts, a rebuild).
  */
 export function runSync(itemId?: string, options: { afterCurrent?: boolean } = {}): Promise<SyncSummary> {
-  if (running && !options.afterCurrent) return running;
+  if (running && !options.afterCurrent && runningScope === itemId) return running;
+  runningScope = itemId;
   const previous: Promise<unknown> = running ?? Promise.resolve();
   const run: Promise<SyncSummary> = previous
     .catch(() => undefined)

@@ -5,6 +5,7 @@ import { encryptSecret } from "@/lib/services/encryption";
 import { assessLink, findLinkedDuplicates, type IncomingAccount } from "@/lib/services/linkGate";
 import { errorFields, logError, logWarn } from "@/lib/services/logging";
 import { currentPlaidEnv, exchangePublicToken, fetchAccounts, getItemDetails, removeItem } from "@/lib/services/plaidService";
+import { queueBank, syncFromWebhook } from "@/lib/services/plaidWebhook";
 import { recordItemCreated } from "@/lib/services/plaidUsage";
 import { RATE_LIMITS } from "@/lib/services/rateLimit";
 import {
@@ -114,6 +115,7 @@ async function completeConnection(uid: string, itemId: string, accessToken: stri
   }));
   const duplicates = findLinkedDuplicates(details.institutionId, incoming, await listSavedAccounts(uid), itemId);
   if (incoming.length > 0 && duplicates.length === incoming.length) {
+    await plaidItemsCollection(uid).doc(itemId).update({ duplicateOnly: true });
     await disconnectPlaidItem(uid, itemId);
     throw new ApiError(
       409,
@@ -201,10 +203,13 @@ export const POST = withUser({ name: "exchange-token", rateLimit: RATE_LIMITS.ex
     logError("exchange-token", err, { itemId });
   }
 
-  // Respond now; transactions arrive through the live listener. A large import
-  // continues in later syncs, which the browser starts while it's running.
+  // Queue only after account reconciliation and the duplicate check have finished.
+  // A queue outage must not turn a saved connection into a failed Link response.
+  const queued = await queueBank(itemId, user.uid).catch(() => false);
   after(async () => {
-    await syncItemAndRecord(user.uid, itemId, startedAt + SYNC_BUDGET_MS);
+    const deadline = startedAt + SYNC_BUDGET_MS;
+    if (queued) await syncFromWebhook(itemId, deadline);
+    else await syncItemAndRecord(user.uid, itemId, deadline);
   });
 
   return NextResponse.json({ success: true, ...result });

@@ -1,26 +1,19 @@
 "use client";
 
-import { parseMoney } from "@/lib/utils";
+import { requestAlertCheck } from "@/lib/requestAlertCheck";
+
+import { editablePeriod, monthReadGate, parseBudgetDraft } from "@/lib/reliability/finance12";
 import { getCurrentMonthKey } from "@/lib/budgetCalculations";
 import { db } from "@/lib/firebaseClient";
 import {
-  collection,
   doc,
-  documentId,
   getDoc,
-  getDocs,
   onSnapshot,
-  query,
   serverTimestamp,
   setDoc,
-  where,
 } from "firebase/firestore";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { AuthUser, BudgetLine, BudgetLines } from "../types/types";
-
-function parseAmount(value: string) {
-  return parseMoney(value);
-}
 
 function toValues(lines: BudgetLines): Record<string, string> {
   const values: Record<string, string> = {};
@@ -40,73 +33,88 @@ export function useBudget(user: AuthUser | null, authLoading: boolean, initialMo
 
   const [budgetValues, setBudgetValues] = useState<Record<string, string>>({});
   const [budgetLines, setBudgetLines] = useState<BudgetLines>({});
-  const [budgetLoading, setBudgetLoading] = useState(false);
-
+  const [view, setView] = useState<{ owner: string; period: string; ready: boolean } | null>(null);
+  const [gate] = useState(monthReadGate);
+  const ready = editablePeriod(user?.uid ?? "", selectedMonthKey, view);
+  const failed = !!view && !view.ready && view.period === selectedMonthKey && view.owner === user?.uid;
+  const budgetLoading = authLoading || (!!user && !ready && !failed);
+  const [inputIssue, setInputIssue] = useState<string | null>(null);
+  const error = failed ? "Budget unavailable. Reload to try again." : inputIssue;
+  const unfinished = useRef<{ month: string; id: string; restore: string | undefined } | null>(null);
   const [saveStatus, setSaveStatus] = useState<SaveStatus>("idle");
-  const [error, setError] = useState<string | null>(null);
-
-  const [rangeBudgets, setRangeBudgets] = useState<Record<string, BudgetLines>>({});
-  const [rangeLoading, setRangeLoading] = useState(false);
-  const [rangeError, setRangeError] = useState<string | null>(null);
-
   // Edits waiting for the debounce, and edits being written. A snapshot from
   // another tab never replaces either, so unsaved local edits survive.
+  const received = useRef<BudgetLines>({});
   const pendingRef = useRef<PendingLines>({});
   const inFlightRef = useRef<PendingLines>({});
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const setSelectedMonthKey = useCallback((monthKey: string) => {
+    if (monthKey === selectedMonthKey) return;
+    unfinished.current = null;
+    setInputIssue(null);
+    setView(null);
     setMonthKeyState(monthKey);
     setSaveStatus("idle");
-  }, []);
+  }, [selectedMonthKey]);
+
+  useEffect(() => {
+    pendingRef.current = {};
+    inFlightRef.current = {};
+    unfinished.current = null;
+  }, [user?.uid]);
 
   // Live view of the selected month, with unsaved local edits laid on top.
   useEffect(() => {
     if (authLoading) return;
 
-    if (!user) {
-      setBudgetValues({});
-      setBudgetLines({});
-      setBudgetLoading(false);
-      return;
-    }
-
+    if (!user) return;
     const monthKey = selectedMonthKey;
-    setBudgetLoading(true);
-
+    const owner = user.uid;
+    const currentRead = gate.begin(owner, monthKey);
     const unsubscribe = onSnapshot(
       doc(db, "users", user.uid, "budgets", monthKey),
       (snapshot) => {
+        if (!currentRead()) return;
         const server = (snapshot.exists() ? snapshot.data().lines ?? {} : {}) as BudgetLines;
+        received.current = server;
         const lines: BudgetLines = {
           ...server,
           ...(inFlightRef.current[monthKey] ?? {}),
           ...(pendingRef.current[monthKey] ?? {}),
         };
         setBudgetLines(lines);
-        setBudgetValues((current) => {
-          const next = toValues(lines);
-          // Keep the exact text being typed (e.g. "12.") for lines with unsaved edits.
-          for (const id of Object.keys(pendingRef.current[monthKey] ?? {})) {
-            if (id in current) next[id] = current[id];
-          }
-          return next;
+        const draft = unfinished.current;
+        setBudgetValues((values) => {
+          const incoming = toValues(lines);
+          if (draft?.month === monthKey && draft.id in values) incoming[draft.id] = values[draft.id];
+          return incoming;
         });
-        setBudgetLoading(false);
+        setView({ owner, period: monthKey, ready: true });
       },
       (err) => {
+        if (!currentRead()) return;
         console.error(err);
-        setError("Could not load budget.");
-        setBudgetLoading(false);
+        setView({ owner, period: monthKey, ready: false });
       }
     );
-
-    return () => unsubscribe();
-  }, [authLoading, user, selectedMonthKey]);
+    return () => { gate.reset(); unsubscribe(); };
+  }, [authLoading, user, selectedMonthKey, gate]);
 
   // Writes every pending line as its own merged field, so other lines (and
   // edits from another tab) are never overwritten.
   const flushSave = useCallback(async () => {
+    const draft = unfinished.current;
+    if (draft && draft.month === selectedMonthKey) {
+      unfinished.current = null;
+      setBudgetValues((values) => {
+        const restored = { ...values };
+        if (draft.restore === undefined) delete restored[draft.id];
+        else restored[draft.id] = draft.restore;
+        return restored;
+      });
+      setInputIssue("Invalid amount was not saved. Use 0 to clear a line.");
+    }
     if (saveTimerRef.current) {
       clearTimeout(saveTimerRef.current);
       saveTimerRef.current = null;
@@ -131,12 +139,16 @@ export function useBudget(user: AuthUser | null, authLoading: boolean, initialMo
           )
         )
       );
+      requestAlertCheck(user.uid);
       setSaveStatus(Object.keys(pendingRef.current).length > 0 ? "saving" : "saved");
     } catch (err) {
       console.error(err);
       // Put failed lines back unless they were edited again meanwhile.
       for (const [monthKey, lines] of Object.entries(batch)) {
-        pendingRef.current[monthKey] = { ...lines, ...(pendingRef.current[monthKey] ?? {}) };
+        for (const [id, row] of Object.entries(lines)) {
+          if (inFlightRef.current[monthKey]?.[id] !== row || pendingRef.current[monthKey]?.[id]) continue;
+          pendingRef.current[monthKey] = { ...(pendingRef.current[monthKey] ?? {}), [id]: row };
+        }
       }
       setSaveStatus("error");
     } finally {
@@ -148,7 +160,7 @@ export function useBudget(user: AuthUser | null, authLoading: boolean, initialMo
         if (Object.keys(inFlight).length === 0) delete inFlightRef.current[monthKey];
       }
     }
-  }, [user]);
+  }, [user, selectedMonthKey]);
 
   const scheduleSave = useCallback(() => {
     setSaveStatus("saving");
@@ -177,7 +189,35 @@ export function useBudget(user: AuthUser | null, authLoading: boolean, initialMo
   // Updates local state immediately and schedules a debounced save of this line.
   const setBudgetValue = useCallback(
     (lineId: string, nextValue: string, lineType: BudgetLine["lineType"], categoryId: string) => {
-      const line: BudgetLine = { id: lineId, lineType, categoryId, planned: parseAmount(nextValue) };
+      const parsed = parseBudgetDraft(nextValue);
+      if (!ready) return;
+      if (!parsed.ok) {
+        // Permit empty input and a trailing decimal while editing. The existing
+        // blur callback reverts an unfinished number instead of writing zero.
+        const waiting = pendingRef.current[selectedMonthKey];
+        if (waiting) {
+          delete waiting[lineId];
+          if (Object.keys(waiting).length === 0) delete pendingRef.current[selectedMonthKey];
+        }
+        if (saveTimerRef.current && !Object.keys(pendingRef.current).length) {
+          clearTimeout(saveTimerRef.current);
+          saveTimerRef.current = null;
+        }
+        const previous = inFlightRef.current[selectedMonthKey]?.[lineId] ?? received.current[lineId];
+        setBudgetLines((cur) => {
+          const next = { ...cur };
+          if (previous) next[lineId] = previous;
+          else delete next[lineId];
+          return next;
+        });
+        unfinished.current = { month: selectedMonthKey, id: lineId, restore: previous ? String(previous.planned) : undefined };
+        setBudgetValues((values) => ({ ...values, [lineId]: nextValue }));
+        setSaveStatus("idle");
+        return;
+      }
+      unfinished.current = null;
+      setInputIssue(null);
+      const line: BudgetLine = { id: lineId, lineType, categoryId, planned: parsed.cents / 100 };
       const monthKey = selectedMonthKey;
       pendingRef.current[monthKey] = { ...(pendingRef.current[monthKey] ?? {}), [lineId]: line };
 
@@ -185,13 +225,15 @@ export function useBudget(user: AuthUser | null, authLoading: boolean, initialMo
       setBudgetLines((cur) => ({ ...cur, [lineId]: line }));
       scheduleSave();
     },
-    [selectedMonthKey, scheduleSave]
+    [selectedMonthKey, scheduleSave, ready]
   );
 
   /** Sets many lines at once (Copy last month, Fill from estimates), saved like typed edits. */
   const setBudgetLinesBulk = useCallback(
     (lines: readonly BudgetLine[]) => {
-      if (lines.length === 0) return;
+      if (!ready || lines.length === 0) return;
+      unfinished.current = null;
+      setInputIssue(null);
       const monthKey = selectedMonthKey;
       const next: BudgetLines = {};
       for (const line of lines) next[line.id] = line;
@@ -205,7 +247,7 @@ export function useBudget(user: AuthUser | null, authLoading: boolean, initialMo
       setBudgetLines((cur) => ({ ...cur, ...next }));
       scheduleSave();
     },
-    [selectedMonthKey, scheduleSave]
+    [selectedMonthKey, scheduleSave, ready]
   );
 
   /** One month's saved lines, read once. */
@@ -218,49 +260,11 @@ export function useBudget(user: AuthUser | null, authLoading: boolean, initialMo
     [user]
   );
 
-  const loadBudgetRange = useCallback(
-    async (startMonthKey: string, endMonthKey: string) => {
-      if (!user) throw new Error("Not signed in");
-
-      setRangeLoading(true);
-      setRangeError(null);
-
-      try {
-        const rangeQuery = query(
-          collection(db, "users", user.uid, "budgets"),
-          where(documentId(), ">=", startMonthKey),
-          where(documentId(), "<=", endMonthKey)
-        );
-        const snapshot = await getDocs(rangeQuery);
-
-        const next: Record<string, BudgetLines> = {};
-        for (const docSnapshot of snapshot.docs) {
-          next[docSnapshot.id] = (docSnapshot.data().lines ?? {}) as BudgetLines;
-        }
-
-        setRangeBudgets(next);
-        return next;
-      } catch (err) {
-        console.error(err);
-        setRangeError("Could not load budgets for the selected range.");
-        throw err;
-      } finally {
-        setRangeLoading(false);
-      }
-    },
-    [user]
-  );
-
-  const clearBudgetRange = useCallback(() => {
-    setRangeBudgets({});
-    setRangeError(null);
-  }, []);
-
   return {
     selectedMonthKey,
     setSelectedMonthKey,
-    budgetValues,
-    budgetLines,
+    budgetValues: ready ? budgetValues : {} as Record<string, string>,
+    budgetLines: ready ? budgetLines : {} as BudgetLines,
     setBudgetValue,
     setBudgetLinesBulk,
     readMonthLines,
@@ -268,11 +272,6 @@ export function useBudget(user: AuthUser | null, authLoading: boolean, initialMo
     flushSave,
     budgetLoading,
     error,
-    rangeBudgets,
-    rangeLoading,
-    rangeError,
-    loadBudgetRange,
-    clearBudgetRange,
   };
 }
 

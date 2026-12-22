@@ -1,5 +1,7 @@
 "use client";
 
+import { expandWindow } from "@/lib/reliability/finance12";
+
 import { needsReview } from "@/lib/budgetCalculations";
 import { db } from "@/lib/firebaseClient";
 import { cutoffDate, toTransaction, type RawTransaction, type TransactionDocData } from "@/lib/transactionDocs";
@@ -70,7 +72,11 @@ export function TransactionsProvider({ uid, children }: { uid: string | null; ch
       },
       (err) => {
         console.error("[TransactionsProvider] Listener error:", err);
-        setLoaded({ key: listenerKey, items: [], error: "Failed to load transactions." });
+        setLoaded((last) => ({
+          key: listenerKey,
+          items: last?.key === listenerKey ? last.items : [],
+          error: "Transactions unavailable. Any rows shown are from the last successful load. Reload to retry.",
+        }));
       }
     );
   }, [uid, months]);
@@ -101,7 +107,7 @@ export function TransactionsProvider({ uid, children }: { uid: string | null; ch
   const error = current?.error ?? null;
   const hasOlder = Boolean(olderCheck && olderCheck.key === key && olderCheck.hasOlder);
 
-  const loadOlder = useCallback(() => setPagedMonths((m) => m + MONTHS_PER_PAGE), []);
+  const loadOlder = useCallback(() => setPagedMonths((m) => expandWindow(m, requestedMonths, MONTHS_PER_PAGE)), [requestedMonths]);
   const ensureMonths = useCallback(
     (needed: number) => setRequestedMonths((m) => (needed > m ? needed : m)),
     []

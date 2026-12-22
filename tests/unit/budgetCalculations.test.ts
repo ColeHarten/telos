@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   accountBalance,
   archivedCategoryActuals,
+  expenseSnapshot,
   categoryActuals,
   isTransfer,
   monthCashFlow,
@@ -208,6 +209,7 @@ describe("uncategorizedSpending", () => {
       tx({ id: "e", amount: 40, hidden: true }),
       tx({ id: "f", amount: 50, transferPairId: "g" }),
       tx({ id: "h", amount: 60, plaidCategoryPrimary: "LOAN_PAYMENTS" }),
+      tx({ id: "unpaired", amount: 90, plaidCategoryPrimary: "TRANSFER_OUT" }),
       tx({ id: "i", amount: 70, date: "2026-04-01" }),
     ];
     expect(uncategorizedSpending(txs, "2026-03")).toEqual({ total: 25.25, count: 2 });
@@ -320,5 +322,16 @@ describe("left to spend", () => {
       ["food", "ok"],
     ]);
     expect(rows[0].left).toBe(-30);
+  });
+});
+
+
+describe("dashboard totals", () => {
+  it("includes net archived and unassigned costs once and preserves the planned amount", () => {
+    expect(expenseSnapshot([{ planned: 20, actual: 12.1 }, { planned: 3, actual: 0.2 }], 2.5, 9.45))
+      .toEqual({ planned: 23, actual: 24.25, left: -1.25, pct: 1 });
+  });
+  it("handles no active lines with expenses", () => {
+    expect(expenseSnapshot([], 0, 7)).toEqual({ planned: 0, actual: 7, left: -7, pct: 1 });
   });
 });

@@ -1,5 +1,4 @@
 import { CATEGORY_SOURCES, type Assignment, type CategorizeInput } from "@/lib/categorization";
-import { normalizeMerchant } from "@/lib/merchant";
 import type { CategoryKind, CategorySource } from "@/lib/types/types";
 import type { RemovedTransaction, Transaction as PlaidTransaction } from "plaid";
 
@@ -213,7 +212,7 @@ function defined<T extends object>(value: T): Partial<T> {
 
 /**
  * The older copy a re-imported transaction replaces: same account, date,
- * amount, and pending state, preferring the same description. Pending and
+ * amount, and pending state, requiring one matching description. Pending and
  * posted copies are never matched with each other.
  */
 function takeLegacy(legacy: LegacyIndex | undefined, fields: PlaidFields): LegacyTransaction | undefined {
@@ -221,18 +220,16 @@ function takeLegacy(legacy: LegacyIndex | undefined, fields: PlaidFields): Legac
   const candidates = legacy.get(legacyKey(fields.accountId, fields.date, fields.amount));
   if (!candidates) return undefined;
 
-  const name = normalizeMerchant(fields.rawName);
-  let best = -1;
-  for (let i = 0; i < candidates.length; i++) {
-    if (candidates[i].pending !== fields.pending) continue;
-    if (best === -1) best = i;
-    if (normalizeMerchant(candidates[i].rawName) === name) {
-      best = i;
-      break;
-    }
-  }
-  if (best === -1) return undefined;
-  return candidates.splice(best, 1)[0];
+  const label = fields.rawName?.trim().toLowerCase();
+  if (!label) return undefined;
+  const matches = candidates.filter((candidate) =>
+    candidate.pending === fields.pending && candidate.rawName.trim().toLowerCase() === label
+  );
+  // Ambiguous purchases retain their original edits instead of guessing.
+  if (matches.length !== 1) return undefined;
+  const match = matches[0];
+  candidates.splice(candidates.indexOf(match), 1);
+  return match;
 }
 
 export function planSync(input: PlanInput): SyncPlan {

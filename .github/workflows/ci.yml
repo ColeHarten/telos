@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main, production-hardening]
+    branches: [main, production-hardening, "stage-12*"]
   pull_request:
 
 jobs:
@@ -21,7 +21,7 @@ jobs:
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
-          java-version: 21
+          java-version: 25
 
       # Node 22 ships npm 10, which rejects lockfiles written by npm 11.
       - run: npm install -g npm@11
@@ -29,10 +29,25 @@ jobs:
       - run: npm run lint
       - run: npm run typecheck
       - run: npm test
-      - run: npm run test:rules
+      - name: Run Firestore rules with emulator diagnostics
+        id: rules
+        shell: bash
+        run: |
+          set -eo pipefail
+          node --version
+          npm --version
+          java -version
+          npm run test:rules 2>&1 | tee "$RUNNER_TEMP/telos-rules.log"
+      - name: Summarize rules failure
+        if: failure() && steps.rules.outcome == 'failure'
+        run: |
+          echo '### Firestore rules check failed' >> "$GITHUB_STEP_SUMMARY"
+          echo 'See the rules step for the failed test or emulator startup error. This check still blocks CI.' >> "$GITHUB_STEP_SUMMARY"
+          if [ -f "$RUNNER_TEMP/telos-rules.log" ]; then tail -n 45 "$RUNNER_TEMP/telos-rules.log"; fi
 
       # Public Firebase config only; the build needs no server secrets.
       - run: npm run build
+        if: ${{ !cancelled() && (steps.rules.outcome == 'success' || steps.rules.outcome == 'failure') }}
         env:
           NEXT_PUBLIC_FIREBASE_API_KEY: ci-placeholder
           NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN: demo-telos.firebaseapp.com

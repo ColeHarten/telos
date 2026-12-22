@@ -1,3 +1,4 @@
+import { pendingExpense, reconcileSpending, toCents } from "@/lib/reliability/finance12";
 import { hasPlaidTransferLabel, isLoanMovement } from "@/lib/transfers";
 import type { Account, Category, Transaction } from "@/lib/types/types";
 
@@ -293,7 +294,7 @@ export function plannedAmount(
 ): number {
   const line = lines[`category_${category.id}`];
   const value = Number(line ? line.planned ?? 0 : category.estimatedMonthly ?? 0);
-  return Number.isFinite(value) ? value : 0;
+  return toCents(value) / 100;
 }
 
 /**
@@ -307,11 +308,26 @@ export function uncategorizedSpending(
   let total = 0;
   let count = 0;
   for (const tx of transactions) {
-    if (tx.amount <= 0 || !isInMonth(tx.date, monthKey) || !needsReview(tx)) continue;
-    total += tx.amount;
+    if (!isInMonth(tx.date, monthKey)) continue;
+    const value = pendingExpense(toCents(tx.amount), needsReview(tx), isTransfer(tx));
+    if (!value) continue;
+    total += value;
     count += 1;
   }
-  return { total: Math.round(total * 100) / 100, count };
+  return { total: total / 100, count };
+}
+
+/** Both dashboard cards include archived expenses and uncategorized spending. */
+export function expenseSnapshot(
+  lines: readonly { planned: number; actual: number }[], archived: number, uncategorized: number
+) {
+  const budget = lines.reduce((n, line) => n + toCents(line.planned), 0);
+  const spent = lines.reduce((n, line) => n + toCents(line.actual), 0);
+  const totals = reconcileSpending(budget, spent, toCents(archived), toCents(uncategorized));
+  return {
+    planned: budget / 100, actual: totals.actual / 100, left: totals.remaining / 100,
+    pct: budget ? Math.min(1, totals.actual / budget) : totals.actual ? 1 : 0,
+  };
 }
 
 /** Inflow and outflow for one month, excluding transfers and hidden transactions. */

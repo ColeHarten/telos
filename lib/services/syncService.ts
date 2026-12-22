@@ -74,7 +74,7 @@ interface PlaidItemDoc {
   pendingRemovalIds?: string[];
   /** Account docs whose history is being imported again under new ids (a bank linked again). */
   carryOverAccountIds?: string[];
-  /** Set by Rebuild from Plaid. Transactions not seen since are deleted when the rebuild's loop finishes. */
+  /** An active replay. A missing row is never proof of removal. */
   rebuildStartedAt?: number | null;
   consentCheckedAt?: number;
   lastSyncStartedAt?: number;
@@ -82,6 +82,8 @@ interface PlaidItemDoc {
   syncLeaseUntil?: number;
   /** Where Plaid sends this connection's webhooks, once registered. */
   webhookUrl?: string;
+  revokedAt?: number;
+  duplicateOnly?: boolean;
 }
 
 export type NewAccountSummary = { id: string; name: string; accountType: AccountType };
@@ -232,6 +234,7 @@ async function writeSyncSuccess(
     institutionName: item.institutionName ?? null,
     plaidEnv: storedPlaidEnv(item.plaidEnv),
     needsReauth: false,
+    backgroundSync: !webhookUrl() ? "off" : webhookUrl() === item.webhookUrl ? "registered" : "retry",
     lastSyncedAt: FieldValue.serverTimestamp(),
     lastSyncError: null,
     lastSyncErrorAt: null,
@@ -501,7 +504,6 @@ async function loadLegacy(
 async function completeLoop(
   uid: string,
   itemId: string,
-  syncingDocIds: Set<string>,
   legacy: LegacyIndex | undefined,
   updateStatus: string | null
 ): Promise<void> {
@@ -520,19 +522,8 @@ async function completeLoop(
     }
   }
 
-  // 2. After Rebuild from Plaid: whatever Plaid no longer has. Accounts that
-  // are no longer shared keep their history.
-  const rebuildStartedAt = item.rebuildStartedAt ?? 0;
-  if (rebuildStartedAt > 0) {
-    const snap = await txCollection.where("plaidItemId", "==", itemId).get();
-    for (const d of snap.docs) {
-      const data = d.data();
-      const seenAt = typeof data.plaidSeenAt === "number" ? data.plaidSeenAt : 0;
-      if (syncingDocIds.has(String(data.accountId)) && seenAt < rebuildStartedAt) toDelete.push(d.id);
-    }
-  }
-
-  // 3. Once the whole history is in, old pending copies that were never matched are stale.
+  // A bank may supply less history on a replay. Keep omitted transactions.
+  // A settled record is never swept merely because its seen timestamp is old.
   const historyComplete = importStatusOf(updateStatus) === "historical";
   if (historyComplete && legacy) {
     legacy.forEach((list) => list.forEach((tx) => {
@@ -543,7 +534,7 @@ async function completeLoop(
   await deleteTransactions(txCollection, toDelete);
   await itemRef.update({
     pendingRemovalIds: [],
-    ...(rebuildStartedAt > 0 ? { rebuildStartedAt: null } : {}),
+    ...(historyComplete && item.rebuildStartedAt ? { rebuildStartedAt: null } : {}),
     ...(historyComplete && (item.carryOverAccountIds?.length ?? 0) > 0 ? { carryOverAccountIds: [] } : {}),
   });
 }
@@ -565,9 +556,10 @@ async function ensureWebhook(uid: string, itemId: string, itemRef: DocumentRefer
   const url = webhookUrl();
   if (!url || item.webhookUrl === url) return;
   try {
-    await webhookItemsCollection().doc(itemId).set({ uid, updatedAt: Date.now() });
+    await webhookItemsCollection().doc(itemId).set({ uid, updatedAt: Date.now() }, { merge: true });
     await updateItemWebhook(accessToken, url);
     await itemRef.update({ webhookUrl: url });
+    item.webhookUrl = url;
   } catch (err) {
     logWarn("sync", "Could not register the webhook; retrying at the next sync", { itemId, ...errorFields(err) });
   }
@@ -580,6 +572,8 @@ export async function syncPlaidItem(uid: string, itemId: string, deadline: numbe
 
   try {
     const item = (await itemRef.get()).data() as PlaidItemDoc;
+    if (item.duplicateOnly) throw new ApiError(409, "duplicate_pending", "Remove the duplicate bank connection.");
+    if (item.revokedAt) throw new ApiError(409, "removal_pending", "Finish disconnecting the bank.");
     const { plaintext: accessToken, needsReencryption } = decryptSecretWithStatus(item.accessToken);
     if (needsReencryption) await itemRef.update({ accessToken: encryptSecret(accessToken) });
     await ensureWebhook(uid, itemId, itemRef, item, accessToken);
@@ -598,7 +592,6 @@ export async function syncPlaidItem(uid: string, itemId: string, deadline: numbe
       buildRulesContext(uid),
       loadLegacy(uid, carryOver, accounts.docIdByPlaidId),
     ]);
-    const syncingDocIds = new Set(accounts.docIdByPlaidId.values());
     const txCollection = transactionsCollection(uid);
     const totals = { added: 0, modified: 0, removed: 0 };
 
@@ -651,7 +644,7 @@ export async function syncPlaidItem(uid: string, itemId: string, deadline: numbe
             ...(plan.markedRemovedIds.length > 0 ? { pendingRemovalIds: FieldValue.arrayUnion(...plan.markedRemovedIds) } : {}),
           });
         },
-        completeLoop: (_state, updateStatus) => completeLoop(uid, itemId, syncingDocIds, legacy, updateStatus),
+        completeLoop: (_state, updateStatus) => completeLoop(uid, itemId, legacy, updateStatus),
         isMutationError: (err) => getPlaidErrorCode(err) === "TRANSACTIONS_SYNC_MUTATION_DURING_PAGINATION",
         now: () => Date.now(),
         onRestart: (attempt) => logWarn("sync", "Data changed during pagination; restarting the loop", { itemId, attempt }),
@@ -750,6 +743,7 @@ export async function syncAllPlaidItems(uid: string, options: { itemId?: string;
         total.itemsOtherEnv.push(itemId);
         break;
       case "removed":
+        if (options.itemId) total.itemsFailed.push(itemId);
         break;
     }
   }
@@ -806,8 +800,7 @@ export async function refreshPlaidItems(uid: string, itemId?: string): Promise<R
 /**
  * Rebuild from Plaid: the next syncs re-import the connection's full history
  * from an empty cursor. Categories are kept, because transaction ids are
- * stable and a category is never overwritten; transactions Plaid no longer
- * has are deleted when the rebuild finishes.
+ * stable. Keep prior rows unless the bank provides an explicit removal.
  */
 export async function startRebuild(uid: string, itemId: string): Promise<void> {
   const itemRef = plaidItemsCollection(uid).doc(itemId);
@@ -815,8 +808,8 @@ export async function startRebuild(uid: string, itemId: string): Promise<void> {
   if (!leaseId) throw new ApiError(404, "not_found", "That bank connection no longer exists.");
   try {
     const now = Date.now();
-    await itemRef.update({ cursor: "", loopStartCursor: "", pendingRemovalIds: [], rebuildStartedAt: now });
-    await writeStatus(uid, itemId, { hasMore: true, rebuildRequestedAt: now });
+    await itemRef.update({ cursor: "", loopStartCursor: "", rebuildStartedAt: now });
+    await writeStatus(uid, itemId, { hasMore: true, rebuildRequestedAt: now, importStatus: "not_ready" });
   } finally {
     await releaseQuietly(itemRef, leaseId, "rebuild", itemId);
   }
@@ -835,26 +828,37 @@ export async function disconnectPlaidItem(uid: string, itemId: string): Promise<
 
   // The lease is deleted with the connection below.
   const leaseId = await leaseForChange(itemRef);
-  if (leaseId) {
-    const { accessToken } = (await itemRef.get()).data() as PlaidItemDoc;
-    try {
-      await removeItem(decryptSecretWithStatus(accessToken).plaintext);
-    } catch (err) {
-      // Plaid may already have revoked the item; local records are removed either way.
-      logWarn("disconnect-item", "Plaid itemRemove failed; removing local records", { itemId, ...errorFields(err) });
+  if (!leaseId) return 0;
+  try {
+    const record = (await itemRef.get()).data() as PlaidItemDoc;
+    if (!record.revokedAt) {
+      try {
+        const credential = decryptSecretWithStatus(record.accessToken);
+        await removeItem(credential.plaintext);
+      } catch (err) {
+        // Do not treat a transient outage, bad credentials, or a timeout as confirmation.
+        if (getPlaidErrorCode(err) !== "ITEM_NOT_FOUND") {
+          logWarn("disconnect-item", "Disconnect not confirmed", { itemId, ...errorFields(err) });
+          throw new ApiError(503, "not_confirmed", "Removal was not confirmed. Your connection record was kept. Try Disconnect again later.");
+        }
+      }
+      // Retry only the local batch if the remote removal already succeeded.
+      await itemRef.update({ revokedAt: Date.now() });
     }
+    const accounts = await accountsCollection(uid).where("plaidItemId", "==", itemId).get();
+    const now = Date.now();
+    const batch = db.batch();
+    batch.delete(itemRef);
+    batch.delete(plaidItemStatusCollection(uid).doc(itemId));
+    batch.delete(webhookItemsCollection().doc(itemId));
+    accounts.docs.forEach((d) =>
+      batch.update(d.ref, { isManual: true, plaidItemId: null, plaidAccountId: null, plaidClosed: false, updatedAt: now })
+    );
+    await batch.commit();
+
+    return accounts.size;
+  } catch (err) {
+    await releaseQuietly(itemRef, leaseId, "disconnect-item", itemId);
+    throw err;
   }
-
-  const accounts = await accountsCollection(uid).where("plaidItemId", "==", itemId).get();
-  const now = Date.now();
-  const batch = db.batch();
-  batch.delete(itemRef);
-  batch.delete(plaidItemStatusCollection(uid).doc(itemId));
-  batch.delete(webhookItemsCollection().doc(itemId));
-  accounts.docs.forEach((d) =>
-    batch.update(d.ref, { isManual: true, plaidItemId: null, plaidAccountId: null, plaidClosed: false, updatedAt: now })
-  );
-  await batch.commit();
-
-  return accounts.size;
 }

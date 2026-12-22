@@ -284,3 +284,14 @@ describe("toPlaidFields", () => {
     expect(Object.values(fields).every((value) => value !== undefined)).toBe(true);
   });
 });
+
+
+describe("re-link matching", () => {
+  it("keeps distinct merchants and ambiguous same-price purchases separate", () => {
+    for (const rows of [[legacyTx({ rawName: "GARDEN CENTER" })], [legacyTx(), legacyTx({ id: "other" })]]) {
+      const result = plan({ added: [plaidTx("replacement")], accountDocIdFor: () => "doc-old", legacy: buildLegacyIndex(rows) });
+      expect(result.carriedOver).toBe(0);
+      expect(result.ops.some((op) => op.type === "delete")).toBe(false);
+    }
+  });
+});
