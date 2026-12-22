@@ -45,6 +45,8 @@ export function toPlaidConnection(itemId: string, data: Record<string, unknown>)
   const importStatus = IMPORT_STATUSES.find((status) => status === data.importStatus) ?? "unknown";
   return {
     itemId,
+    backgroundSync: data.backgroundSync === "registered" || data.backgroundSync === "retry" || data.backgroundSync === "off"
+      ? data.backgroundSync : undefined,
     institutionName: typeof data.institutionName === "string" && data.institutionName ? data.institutionName : null,
     plaidEnv: data.plaidEnv === "production" ? "production" : "sandbox",
     needsReauth: data.needsReauth === true,

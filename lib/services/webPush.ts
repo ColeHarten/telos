@@ -80,6 +80,7 @@ export async function sendPush(target: PushTarget, message: unknown, vapid: Vapi
     const body = encryptPayload(Buffer.from(JSON.stringify(message)), target);
     const response = await fetch(target.endpoint, {
       method: "POST",
+      signal: AbortSignal.timeout(6000),
       headers: {
         TTL: String(24 * 3600),
         Urgency: "normal",

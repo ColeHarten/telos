@@ -15,7 +15,7 @@ export const POST = withUser({ name: "sync", rateLimit: RATE_LIMITS.sync }, asyn
   const result = await syncAllPlaidItems(user.uid, { itemId, deadline: Date.now() + SYNC_BUDGET_MS });
   // Once the import is complete, see whether any category reached an alert level.
   // Alerts never fail the sync. With alerts off this is one read.
-  if (!result.more) {
+  if (!result.more && !result.itemsInProgress.length) {
     await checkBudgetAlerts(user.uid).catch((err) => logError("budget-alerts", err));
   }
   return NextResponse.json({ success: true, ...result });

@@ -50,6 +50,7 @@ export type PlaidImportStatus = "not_ready" | "initial" | "historical" | "unknow
 
 /** A bank connection as the browser sees it, from its plaidItemStatus doc. */
 export type PlaidConnection = {
+  backgroundSync?: "registered" | "retry" | "off";
   itemId: string;
   institutionName: string | null;
   plaidEnv: "sandbox" | "production";

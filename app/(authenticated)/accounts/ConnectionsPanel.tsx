@@ -213,6 +213,14 @@ function ConnectionCard({ connection, accounts, usage, onDisconnect, onError, on
           </Stack>
           <Typography variant="caption" sx={{ color: "grey.400", display: "block", mt: 0.25, fontSize: "0.75rem" }}>
             Synced {formatSyncAge(connection.lastSyncedAt)}
+            {!otherEnv && (
+              <Box component="span" sx={{ display: "block", color: "text.secondary" }}>
+                {connection.backgroundSync === "registered" ? "Background sync registered"
+                  : connection.backgroundSync === "retry" ? "Background setup failed. Retrying on next sync."
+                  : connection.backgroundSync === "off" ? "Background sync not configured"
+                  : "Sync once to check background setup"}
+              </Box>
+            )}
           </Typography>
         </Box>
         <IconButton
@@ -303,7 +311,7 @@ function ConnectionCard({ connection, accounts, usage, onDisconnect, onError, on
         <DialogTitle>Rebuild {name} history?</DialogTitle>
         <DialogContent>
           <Typography variant="body2" sx={{ color: "grey.700" }}>
-            Telos imports this bank&apos;s full history again and removes transactions the bank no longer reports.
+            Telos imports the available history again. A shorter history will not erase older posted transactions.
             Your categories are kept, the bank stays connected, and no new connection is used.
           </Typography>
         </DialogContent>

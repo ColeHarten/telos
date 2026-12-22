@@ -1,5 +1,7 @@
 "use client";
 
+import { requestAlertCheck } from "@/lib/requestAlertCheck";
+
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTransactionsStore } from "@/components/TransactionsProvider";
 import { db } from "@/lib/firebaseClient";
@@ -179,6 +181,7 @@ export default function useTransactions(
         return false;
       }
 
+      requestAlertCheck(user.uid);
       const isActuallyDifferent = target.categoryKind !== categoryKind || target.categoryId !== categoryId;
       if (categoryKind && categoryKind !== "transfer" && categoryId && isActuallyDifferent) {
         void rememberMerchant(target, categoryId);
@@ -212,6 +215,7 @@ export default function useTransactions(
           saved > 0 ? `Saved ${saved} of ${updates.length} changes. The rest failed; try again.` : "Failed to save changes."
         );
       }
+      if (saved > 0) requestAlertCheck(user.uid);
       return saved;
     },
     [user]

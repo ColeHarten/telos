@@ -6,7 +6,8 @@ import {
   archivedCategoryActuals,
   categoryActuals,
   categorySpending,
-  getCurrentMonthKey,
+  expenseSnapshot,
+  uncategorizedSpending,
   monthProgress,
   monthCashFlow,
   monthKeysEndingAt,
@@ -34,9 +35,9 @@ import SetupChecklist, { type SetupStep } from "./SetupChecklist";
 import AccountBalanceOutlinedIcon from "@mui/icons-material/AccountBalanceOutlined";
 import CheckCircleOutlineRoundedIcon from "@mui/icons-material/CheckCircleOutlineRounded";
 import ReceiptLongOutlinedIcon from "@mui/icons-material/ReceiptLongOutlined";
-import { Box, Button, Card, CardContent, CircularProgress, Divider, LinearProgress, Stack, Typography } from "@mui/material";
+import { Alert, Box, Button, Card, CardContent, CircularProgress, Divider, LinearProgress, Stack, Typography } from "@mui/material";
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { Line, LineChart, ResponsiveContainer, XAxis } from "recharts";
 import type { Account, Transaction } from "@/lib/types/types";
 import type { CategorySpend } from "@/lib/budgetCalculations";
@@ -96,23 +97,17 @@ const CARD_CONTENT_SX = { p: { xs: 2, md: 2.5 }, "&:last-child": { pb: { xs: 2, 
 
 export default function DashboardPage() {
   const { user, authLoading } = useAuth();
-  const { accounts = [] } = useAccounts(user, authLoading);
-  const { categories = [] } = useCategories(user, authLoading);
+  const { accounts = [], accountsLoading, error: accountError } = useAccounts(user, authLoading);
+  const { categories = [], categoriesLoading, error: categoryError } = useCategories(user, authLoading);
   const { rules, rulesLoading } = useRules(user, authLoading);
-  const { rangeBudgets, rangeLoading, loadBudgetRange } = useBudget(user, authLoading);
-  const [monthKey, setMonthKey] = useState<string>(() => getCurrentMonthKey());
+  const { selectedMonthKey: monthKey, setSelectedMonthKey: setMonthKey, budgetLines, budgetLoading, error: budgetError } = useBudget(user, authLoading);
   // Loads far enough back to cover the six-month trend.
-  const { transactions = [], transactionsLoading } = useTransactions(
+  const { transactions = [], transactionsLoading, transactionsError } = useTransactions(
     user,
     authLoading,
     accounts,
     shiftMonthKey(monthKey, -5)
   );
-
-  useEffect(() => {
-    if (authLoading || !user) return;
-    loadBudgetRange(monthKey, monthKey).catch(() => {});
-  }, [authLoading, user, monthKey, loadBudgetRange]);
 
   const categoriesById = useMemo(() => new Map(categories.map((c) => [c.id, c])), [categories]);
   const activeCategories = useMemo(() => categories.filter((c) => !c.isArchived), [categories]);
@@ -122,9 +117,9 @@ export default function DashboardPage() {
 
   // Planned amounts for the selected month: saved lines, else the category's estimate.
   const plannedByCategoryId = useMemo(() => {
-    const lines: Readonly<Record<string, { planned?: number }>> = rangeBudgets?.[monthKey] ?? {};
+    const lines: Readonly<Record<string, { planned?: number }>> = budgetLines;
     return new Map(activeCategories.map((category) => [category.id, plannedAmount(category, lines)]));
-  }, [rangeBudgets, monthKey, activeCategories]);
+  }, [budgetLines, activeCategories]);
 
   // Category actuals for the month, net of refunds.
   const actualByCategoryId = useMemo(
@@ -138,13 +133,6 @@ export default function DashboardPage() {
     [transactions, categoriesById, actualByCategoryId, monthKey]
   );
 
-  // Budget snapshot — totals only. The full category-by-category breakdown
-  // lives on the Budgets page; this card intentionally doesn't repeat it.
-  const expenseCategoryIds = useMemo(
-    () => activeCategories.filter((c) => c.kind === "expense").map((c) => c.id),
-    [activeCategories]
-  );
-
   // How far through the month we are, and each category's spending against it.
   const progress = monthProgress(monthKey);
   const spending = useMemo(
@@ -152,19 +140,9 @@ export default function DashboardPage() {
     [activeCategories, plannedByCategoryId, actualByCategoryId, progress]
   );
   const [showAllSpending, setShowAllSpending] = useState(false);
-  // Totals across the categories in "Left to spend" (budgeted ones only).
-  const spendTotals = useMemo(() => {
-    const planned = spending.reduce((sum, row) => sum + row.planned, 0);
-    const actual = spending.reduce((sum, row) => sum + row.actual, 0);
-    return { planned, actual, left: planned - actual };
-  }, [spending]);
-
-  const heroTotals = useMemo(() => {
-    const planned = expenseCategoryIds.reduce((sum, id) => sum + (plannedByCategoryId.get(id) ?? 0), 0);
-    const actual =
-      archivedActuals.expense + expenseCategoryIds.reduce((sum, id) => sum + (actualByCategoryId.get(id) ?? 0), 0);
-    return { planned, actual, pct: planned > 0 ? Math.min(1, actual / planned) : actual > 0 ? 1 : 0 };
-  }, [expenseCategoryIds, plannedByCategoryId, actualByCategoryId, archivedActuals]);
+  const reviewSpend = useMemo(() => uncategorizedSpending(transactions, monthKey), [transactions, monthKey]);
+  const spendTotals = expenseSnapshot(spending, archivedActuals.expense, reviewSpend.total);
+  const heroTotals = spendTotals;
 
   const incomeCategoryIds = useMemo(
     () => activeCategories.filter((c) => c.kind === "income").map((c) => c.id),
@@ -248,12 +226,13 @@ export default function DashboardPage() {
       detail: "Set monthly estimates on your categories, or plan this month on Budgets.",
       done:
         activeCategories.some((category) => Number(category.estimatedMonthly) > 0) ||
-        Object.keys(rangeBudgets?.[monthKey] ?? {}).length > 0,
+        Object.keys(budgetLines).length > 0,
       href: "/budgets",
     },
   ];
 
-  const isLoading = authLoading || rangeLoading || transactionsLoading || rulesLoading;
+  const dataError = transactionsError ?? budgetError ?? accountError ?? categoryError;
+  const isLoading = authLoading || budgetLoading || transactionsLoading || rulesLoading || accountsLoading || categoriesLoading;
   const overBudget = heroTotals.actual > heroTotals.planned;
 
   return (
@@ -262,7 +241,11 @@ export default function DashboardPage() {
         <MonthPickerControl monthKey={monthKey} onChange={setMonthKey} showStepButtons />
       </PageHeader>
 
-      {isLoading ? (
+      {dataError ? (
+        <Alert severity="error" action={<Button color="inherit" onClick={() => window.location.reload()}>Reload</Button>}>
+          {dataError} Totals are unavailable.
+        </Alert>
+      ) : isLoading ? (
         <CardsSkeleton heights={[112, 200, 260]} />
       ) : (
         <>
@@ -353,6 +336,11 @@ export default function DashboardPage() {
                   {formatCurrency(spendTotals.actual)} of {formatCurrency(spendTotals.planned)} spent
                 </Typography>
               </Box>
+              {(reviewSpend.total > 0 || archivedActuals.expense > 0) && (
+                <Typography variant="body2" sx={{ mt: 1, color: "text.secondary" }}>
+                  Includes {formatCurrency(reviewSpend.total)} uncategorized and {formatCurrency(archivedActuals.expense)} in archived expenses.
+                </Typography>
+              )}
               {spending.length === 0 ? (
                 <EmptyState
                   dense

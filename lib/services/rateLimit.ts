@@ -11,6 +11,7 @@ export type RateLimitRule = {
 };
 
 export const RATE_LIMITS = {
+  alertCheck: { bucket: "alert-check", limit: 12, windowSeconds: 60 },
   sync: { bucket: "sync", limit: 10, windowSeconds: 60 },
   linkToken: { bucket: "link-token", limit: 10, windowSeconds: 60 },
   exchangeToken: { bucket: "exchange-token", limit: 5, windowSeconds: 60 },
